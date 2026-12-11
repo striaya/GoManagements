@@ -2351,3 +2351,67 @@
 .summary-task-row .priority {
   flex-shrink: 0;
 }
+
+/* Responsive summary */
+
+@media (max-width: 1100px) {
+  .summary-panels {
+    gap: 12px;
+  }
+
+  .summary-panel,
+  .summary-recent {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 850px) {
+  .summary-panels {
+    grid-template-columns: 1fr;
+  }
+
+  .summary-project-banner .project-progress {
+    width: 150px;
+  }
+}
+
+@media (max-width: 600px) {
+  .summary-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .summary-stats .stat-card {
+    min-height: 88px;
+    padding: 11px;
+  }
+
+  .summary-stats .stat-card strong {
+    font-size: 21px;
+  }
+
+  .summary-project-banner {
+    gap: 10px;
+  }
+
+  .summary-project-banner .project-progress {
+    width: 100%;
+  }
+
+  .summary-panel,
+  .summary-recent {
+    padding: 14px;
+  }
+
+  .summary-task-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .summary-task-code {
+    min-width: 55px;
+  }
+
+  .summary-task-status {
+    font-size: 8px;
+  }
+}
