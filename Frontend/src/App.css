@@ -2047,3 +2047,66 @@
     padding: 0;
   }
 }
+
+.summary-stats {
+  margin-bottom: 20px;
+}
+
+.summary-stats .stat-card {
+  min-height: 112px;
+  padding: 18px;
+  border-radius: 13px;
+  box-shadow: 0 3px 12px #24364b08;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.summary-stats .stat-card-hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px #24364b1a;
+}
+
+.summary-stats .stat-card strong {
+  font-size: 25px;
+  letter-spacing: -0.7px;
+}
+
+.summary-stats .stat-card small {
+  font-size: 11px;
+}
+
+.summary-project-banner {
+  min-height: 112px;
+  margin-bottom: 22px;
+  padding: 19px 21px;
+  border-radius: 13px;
+  box-shadow: 0 3px 12px #24364b08;
+}
+
+.summary-project-banner .project-mark {
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.summary-project-banner .project-title-row h2 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.summary-project-banner .project-meta {
+  font-size: 11px;
+}
+
+.summary-project-banner .project-progress {
+  width: min(240px, 24vw);
+}
+
+.summary-project-banner .progress-track {
+  height: 8px;
+  background: #eaf0f5;
+}
+
+.summary-project-banner .progress-track i {
+  background: linear-gradient(90deg, #0872a4, #42afd5);
+}

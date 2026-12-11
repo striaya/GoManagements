@@ -89,6 +89,13 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
   function addWorkspace(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const name = String(new FormData(event.currentTarget).get('workspace')).trim(); if (!name) return; const next = [...workspaces, name]; setWorkspaces(next); localStorage.setItem('gomanagement_workspaces', JSON.stringify(next)); chooseWorkspace(name); setWorkspaceModal(false) }
   function addProjectMember(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const data = new FormData(event.currentTarget); const member = { name: String(data.get('name')).trim(), email: String(data.get('email')).trim(), role: String(data.get('role')) }; const next = [...teamMembers, member]; setTeamMembers(next); localStorage.setItem('gomanagement_project_members', JSON.stringify(next)); event.currentTarget.reset() }
   const isTaskPage = section === 'Manajemen Tugas'
+  const isSummaryPage = section === 'Ringkasan'
+  const completedTasks = tasks.filter((task) => task.status === 'Selesai').length
+  const activeTasks = tasks.filter((task) => task.status !== 'Selesai').length
+  const today = new Date().toISOString().slice(0, 10)
+  const overdueTasks = tasks.filter((task) => task.dueDate && task.dueDate < today && task.status !== 'Selesai')
+  const statusSummary = columns.map((status) => ({ status, count: tasks.filter((task) => task.status === status).length }))
+  const summaryTasks = [...tasks].sort((a, b) => (a.dueDate || '9999-12-31').localeCompare(b.dueDate || '9999-12-31')).slice(0, 5)
   return <div className="admin-shell">
     <aside className="admin-sidebar">
       <a className="admin-brand" href="#dashboard"><img className="admin-brand-logo" src="/gomanagement-symbol.png" alt="" /><span>GoManagement<small>ADMIN CONSOLE</small></span></a>
@@ -102,7 +109,21 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
     <main className="admin-main">
       <header className="admin-topbar"><div className="breadcrumb">Workspace <span>/</span> <b>{section}</b></div><div className="top-actions"><label className="search-box"><span>⌕</span><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari tugas, proyek, atau anggota..." /></label><div className="notification-wrap"><button className="icon-button" aria-label="Notifikasi" aria-expanded={showNotifications} onClick={() => setShowNotifications(!showNotifications)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>{!notificationsRead && notificationItems.length > 0 && <i />}</button>{showNotifications && <section className="notification-popover"><header><div><b>Notifikasi</b><small>{notificationItems.length} pemberitahuan</small></div><button onClick={() => setNotificationsRead(true)} disabled={notificationsRead}>Tandai dibaca</button></header>{notificationItems.length > 0 ? <div className="notification-list">{notificationItems.map((item, index) => <article className={notificationsRead ? 'notification-item read' : 'notification-item'} key={`${item.title}-${item.detail}`}><span className={`notification-dot notification-dot-${index % 2}`} /><div><b>{item.title}</b><p>{item.detail}</p><small>{index === 0 ? 'Perlu perhatian' : 'Aktivitas proyek'}</small></div></article>)}</div> : <p className="notification-empty">Belum ada notifikasi untuk tugas saat ini.</p>}<button className="notification-footer" onClick={() => { setSection('Manajemen Tugas'); setShowNotifications(false) }}>Buka Manajemen Tugas →</button></section>}</div><span className="top-divider" /><button className="profile-chip" onClick={onLogout}><span className="avatar">{(user.name || 'AD').slice(0, 2).toUpperCase()}</span><span><b>{user.name || 'Admin'}</b><small>Administrator</small></span><span>⌄</span></button></div></header>
       <div className="admin-content">
-        {!isTaskPage ? <section className="not-ready-page"><div className="not-ready-icon">404</div><p className="eyebrow">HALAMAN BELUM TERSEDIA</p><h1>{section === 'Proyek' ? activeProject : section}</h1><p>Form {section.toLowerCase()} masih dalam proses pembuatan.</p><button className="admin-primary" onClick={() => setSection('Manajemen Tugas')}>Kembali ke Manajemen Tugas</button></section> : <>
+        {isSummaryPage ? <>
+          <div className="page-heading"><div><p className="eyebrow">ADMINISTRASI WORKSPACE</p><h1>Ringkasan Workspace</h1><p className="page-subtitle">Pantau progres tugas dan aktivitas {activeWorkspace} dari satu tempat.</p></div><button className="admin-primary" onClick={() => setSection('Manajemen Tugas')}>Buka Manajemen Tugas</button></div>
+          <section className="stats-grid summary-stats" aria-label="Ringkasan workspace">
+            <article className="stat-card"><span className="stat-icon blue"><Icon><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></Icon></span><div><small>Total Tugas</small><strong>{tasks.length}</strong><span className="stat-note neutral">Di seluruh status</span></div></article>
+            <article className="stat-card"><span className="stat-icon amber"><Icon><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Icon></span><div><small>Sedang Berjalan</small><strong>{activeTasks}</strong><span className="stat-note neutral">Belum selesai</span></div></article>
+            <article className="stat-card"><span className="stat-icon green"><Icon><path d="m5 12 4 4L19 6" /><circle cx="12" cy="12" r="10" /></Icon></span><div><small>Tugas Selesai</small><strong>{completedTasks}</strong><span className="stat-note neutral">{tasks.length ? `${Math.round(completedTasks / tasks.length * 100)}% dari total tugas` : 'Belum ada tugas'}</span></div></article>
+            <article className="stat-card"><span className="stat-icon violet"><Icon><path d="M3 21h18M5 21V7l8-4v18m0-12h6v12M8 9h2m-2 4h2m-2 4h2m6-1h1" /></Icon></span><div><small>Proyek Aktif</small><strong>1</strong><span className="stat-note neutral">{activeProject}</span></div></article>
+          </section>
+          <section className="project-banner summary-project-banner"><div className="project-mark">{activeProject.split(' ').slice(0, 2).map(word => word[0]).join('')}</div><div className="project-info"><div className="project-title-row"><h2>{activeProject}</h2><span className="status-pill">Aktif · Sprint 14</span></div><div className="project-meta"><span>Ringkasan progres proyek</span><span className="member-stack"><i>RP</i><i>SD</i><i>BS</i><i>+9</i></span><span>12 anggota</span></div></div><div className="project-progress"><div><span>Progres tugas</span><b>{tasks.length ? Math.round(completedTasks / tasks.length * 100) : 0}%</b></div><div className="progress-track"><i style={{ width: `${tasks.length ? Math.round(completedTasks / tasks.length * 100) : 0}%` }} /></div></div><button className="outline-button" onClick={() => setSection('Manajemen Tugas')}>Lihat Tugas</button></section>
+          <div className="summary-panels">
+            <section className="summary-panel"><header className="summary-panel-heading"><div><h2>Progres Tugas</h2><p>Distribusi pekerjaan berdasarkan status</p></div><button className="table-action" onClick={() => setSection('Manajemen Tugas')}>Lihat papan</button></header><div className="summary-status-list">{statusSummary.map((item, index) => <div className="summary-status-row" key={item.status}><div className="summary-status-label"><span className={`column-dot dot-${index}`} /><b>{item.status}</b><span>{item.count}</span></div><div className="summary-track"><i className={`summary-fill fill-${index}`} style={{ width: `${tasks.length ? item.count / tasks.length * 100 : 0}%` }} /></div></div>)}</div></section>
+            <section className="summary-panel"><header className="summary-panel-heading"><div><h2>Perlu Perhatian</h2><p>Tugas yang perlu ditindaklanjuti</p></div></header><div className="summary-attention"><div className="attention-item"><span className="attention-marker red" /><div><b>Tugas terlambat</b><small>Lewat tenggat dan belum selesai</small></div><strong>{overdueTasks.length}</strong></div><div className="attention-item"><span className="attention-marker orange" /><div><b>Prioritas tinggi</b><small>Masih dalam proses pengerjaan</small></div><strong>{tasks.filter(task => task.priority === 'Tinggi' && task.status !== 'Selesai').length}</strong></div><div className="attention-item"><span className="attention-marker blue" /><div><b>Menunggu review</b><small>Siap diperiksa oleh tim</small></div><strong>{tasks.filter(task => task.status === 'Review').length}</strong></div></div></section>
+          </div>
+          <section className="summary-panel summary-recent"><header className="summary-panel-heading"><div><h2>Tugas Workspace</h2><p>Daftar tugas dengan tenggat terdekat</p></div><button className="table-action" onClick={() => setSection('Manajemen Tugas')}>Lihat semua</button></header>{summaryTasks.length ? <div className="summary-task-list">{summaryTasks.map(task => <button className="summary-task-row" key={task.code} onClick={() => { setSection('Manajemen Tugas'); setQuery(task.code) }}><span className="summary-task-code">{task.code}</span><b>{task.title}</b><span className={`priority priority-${task.priority.toLowerCase()}`}>{task.priority}</span><span className={`summary-task-status status-${task.status.toLowerCase()}`}>{task.status}</span><small>{task.dueDate || 'Belum ada tenggat'}</small></button>)}</div> : <p className="empty-state">Belum ada tugas pada workspace ini.</p>}</section>
+        </> : !isTaskPage ? <section className="not-ready-page"><div className="not-ready-icon">404</div><p className="eyebrow">HALAMAN BELUM TERSEDIA</p><h1>{section === 'Proyek' ? activeProject : section}</h1><p>Form {section.toLowerCase()} masih dalam proses pembuatan.</p><button className="admin-primary" onClick={() => setSection('Manajemen Tugas')}>Kembali ke Manajemen Tugas</button></section> : <>
           <div className="page-heading"><div><p className="eyebrow">ADMINISTRASI WORKSPACE</p><h1>Manajemen Tugas & Proyek</h1><p className="page-subtitle">Kelola tugas tim, prioritas, penanggung jawab, dan progres proyek.</p></div><button className="admin-primary" onClick={() => openNewTask()}><span>＋</span> Buat Tugas</button></div>
           <section className="stats-grid" aria-label="Ringkasan tugas"><article className="stat-card"><span className="stat-icon blue">▤</span><div><small>Total Tugas</small><strong>{tasks.length}</strong><span className="stat-note neutral">Dalam proyek aktif</span></div><span className="sparkline">⌁</span></article><article className="stat-card"><span className="stat-icon amber">◷</span><div><small>Sedang Dikerjakan</small><strong>{tasks.filter(t => t.status === 'Dikerjakan').length}</strong><span className="stat-note neutral">Dalam progres tim</span></div></article><article className="stat-card"><span className="stat-icon green">✓</span><div><small>Tugas Selesai</small><strong>{tasks.filter(t => t.status === 'Selesai').length}</strong><span className="stat-note neutral">Progres selesai</span></div></article><article className="stat-card"><span className="stat-icon violet">▣</span><div><small>Proyek Aktif</small><strong>1</strong><span className="stat-note neutral">12 anggota terlibat</span></div></article></section>
           <section className="project-banner"><div className="project-mark">{activeProject.split(' ').slice(0, 2).map(word => word[0]).join('')}</div><div className="project-info"><div className="project-title-row"><h2>{activeProject}</h2><span className="status-pill">● Aktif · Sprint 14</span></div><div className="project-meta"><span>Proyek prioritas perusahaan</span><span className="member-stack"><i>RP</i><i>SD</i><i>BS</i><i>+9</i></span><span>12 anggota</span></div></div><div className="project-progress"><div><span>Progres proyek</span><b>67%</b></div><div className="progress-track"><i /></div></div><button className="outline-button" onClick={() => setSection('Proyek')}>Lihat Proyek →</button></section>
@@ -229,3 +250,381 @@ function App() {
 }
 
 export default App
+
+
+
+
+
+/* =========================================
+   RINGKASAN WORKSPACE
+========================================= */
+
+// .summary-stats {
+//   margin-bottom: 20px;
+// }
+
+// .summary-stats .stat-card {
+//   min-height: 112px;
+//   padding: 18px;
+//   border-radius: 13px;
+//   box-shadow: 0 3px 12px #24364b08;
+//   transition: transform 0.2s ease, box-shadow 0.2s ease;
+// }
+
+// .summary-stats .stat-card:hover {
+//   transform: translateY(-3px);
+//   box-shadow: 0 8px 20px #24364b12;
+// }
+
+// .summary-stats .stat-card strong {
+//   font-size: 25px;
+//   letter-spacing: -0.7px;
+// }
+
+// .summary-stats .stat-card small {
+//   font-size: 11px;
+// }
+
+// /* Project overview */
+
+// .summary-project-banner {
+//   min-height: 112px;
+//   margin-bottom: 22px;
+//   padding: 19px 21px;
+//   border-radius: 13px;
+//   box-shadow: 0 3px 12px #24364b08;
+// }
+
+// .summary-project-banner .project-mark {
+//   width: 50px;
+//   height: 50px;
+//   border-radius: 12px;
+//   font-size: 14px;
+// }
+
+// .summary-project-banner .project-title-row h2 {
+//   font-size: 16px;
+//   font-weight: 700;
+// }
+
+// .summary-project-banner .project-meta {
+//   font-size: 11px;
+// }
+
+// .summary-project-banner .project-progress {
+//   width: min(240px, 24vw);
+// }
+
+// .summary-project-banner .progress-track {
+//   height: 8px;
+//   background: #eaf0f5;
+// }
+
+// .summary-project-banner .progress-track i {
+//   background: linear-gradient(90deg, #0872a4, #42afd5);
+// }
+
+// /* Summary panels */
+
+// .summary-panels {
+//   display: grid;
+//   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+//   gap: 18px;
+//   margin-bottom: 20px;
+// }
+
+// .summary-panel {
+//   min-width: 0;
+//   padding: 20px;
+//   border: 1px solid #e3e8ef;
+//   border-radius: 13px;
+//   background: #fff;
+//   box-shadow: 0 3px 12px #24364b08;
+// }
+
+// .summary-panel-heading {
+//   display: flex;
+//   align-items: center;
+//   justify-content: space-between;
+//   gap: 12px;
+//   margin-bottom: 22px;
+// }
+
+// .summary-panel-heading h2 {
+//   margin: 0;
+//   color: #19263b;
+//   font-size: 15px;
+//   font-weight: 700;
+// }
+
+// .summary-panel-heading p {
+//   margin: 5px 0 0;
+//   color: #8792a2;
+//   font-size: 10px;
+// }
+
+// /* Task progress */
+
+// .summary-status-list {
+//   display: grid;
+//   gap: 19px;
+// }
+
+// .summary-status-row {
+//   display: grid;
+//   gap: 9px;
+// }
+
+// .summary-status-label {
+//   display: flex;
+//   align-items: center;
+//   justify-content: space-between;
+//   gap: 10px;
+//   color: #536176;
+//   font-size: 11px;
+// }
+
+// .summary-status-label strong {
+//   color: #26344a;
+//   font-size: 11px;
+// }
+
+// .summary-status-label > span {
+//   display: flex;
+//   align-items: center;
+//   gap: 8px;
+// }
+
+// .summary-status-label .column-dot {
+//   width: 9px;
+//   height: 9px;
+//   flex: 0 0 9px;
+// }
+
+// .summary-track {
+//   width: 100%;
+//   height: 8px;
+//   overflow: hidden;
+//   border-radius: 20px;
+//   background: #edf1f5;
+// }
+
+// .summary-fill {
+//   display: block;
+//   height: 100%;
+//   border-radius: inherit;
+//   background: #078ac3;
+//   transition: width 0.3s ease;
+// }
+
+// /* Attention panel */
+
+// .summary-attention {
+//   display: grid;
+//   gap: 12px;
+// }
+
+// .attention-item {
+//   display: flex;
+//   align-items: center;
+//   gap: 12px;
+//   min-height: 65px;
+//   padding: 12px;
+//   border: 1px solid #edf0f4;
+//   border-radius: 10px;
+//   background: #fff;
+//   transition: background 0.2s ease;
+// }
+
+// .attention-item:hover {
+//   background: #f8fafc;
+// }
+
+// .attention-marker {
+//   width: 36px;
+//   height: 36px;
+//   flex: 0 0 36px;
+//   display: grid;
+//   place-items: center;
+//   border-radius: 10px;
+//   background: #e8f3fb;
+//   color: #0872a4;
+//   font-size: 15px;
+//   font-weight: 700;
+// }
+
+// .attention-marker.red {
+//   background: #fff0ef;
+//   color: #c34a42;
+// }
+
+// .attention-marker.orange {
+//   background: #fff5e5;
+//   color: #bd791b;
+// }
+
+// .attention-marker.blue {
+//   background: #e7f4fb;
+//   color: #0872a4;
+// }
+
+// .attention-item > div {
+//   min-width: 0;
+//   flex: 1;
+// }
+
+// .attention-item b {
+//   display: block;
+//   margin-bottom: 4px;
+//   color: #26344a;
+//   font-size: 11px;
+// }
+
+// .attention-item small {
+//   color: #8490a1;
+//   font-size: 10px;
+// }
+
+// /* Recent tasks */
+
+// .summary-recent {
+//   padding: 20px;
+//   border: 1px solid #e3e8ef;
+//   border-radius: 13px;
+//   background: #fff;
+//   box-shadow: 0 3px 12px #24364b08;
+// }
+
+// .summary-recent .summary-panel-heading {
+//   margin-bottom: 15px;
+// }
+
+// .summary-task-list {
+//   display: grid;
+// }
+
+// .summary-task-row {
+//   min-height: 67px;
+//   display: flex;
+//   align-items: center;
+//   gap: 13px;
+//   padding: 12px 3px;
+//   border-bottom: 1px solid #edf0f4;
+// }
+
+// .summary-task-row:last-child {
+//   border-bottom: 0;
+// }
+
+// .summary-task-row > div {
+//   min-width: 0;
+//   flex: 1;
+// }
+
+// .summary-task-row b {
+//   display: block;
+//   margin-bottom: 5px;
+//   color: #26344a;
+//   font-size: 11px;
+// }
+
+// .summary-task-row small {
+//   color: #8792a2;
+//   font-size: 10px;
+// }
+
+// .summary-task-code {
+//   min-width: 65px;
+//   color: #8290a1;
+//   font-family: ui-monospace, monospace;
+//   font-size: 10px;
+// }
+
+// .summary-task-status {
+//   flex-shrink: 0;
+//   padding: 6px 10px;
+//   border-radius: 20px;
+//   background: #e7f4fb;
+//   color: #0872a4;
+//   font-size: 9px;
+//   font-weight: 700;
+//   text-align: center;
+// }
+
+// .summary-task-status.completed {
+//   background: #e2f7e9;
+//   color: #16844e;
+// }
+
+// .summary-task-status.pending {
+//   background: #fff3d9;
+//   color: #a66b0d;
+// }
+
+// .summary-task-row .priority {
+//   flex-shrink: 0;
+// }
+
+// /* Responsive summary */
+
+// @media (max-width: 1100px) {
+//   .summary-panels {
+//     gap: 12px;
+//   }
+
+//   .summary-panel,
+//   .summary-recent {
+//     padding: 16px;
+//   }
+// }
+
+// @media (max-width: 850px) {
+//   .summary-panels {
+//     grid-template-columns: 1fr;
+//   }
+
+//   .summary-project-banner .project-progress {
+//     width: 150px;
+//   }
+// }
+
+// @media (max-width: 600px) {
+//   .summary-stats {
+//     grid-template-columns: repeat(2, minmax(0, 1fr));
+//   }
+
+//   .summary-stats .stat-card {
+//     min-height: 88px;
+//     padding: 11px;
+//   }
+
+//   .summary-stats .stat-card strong {
+//     font-size: 21px;
+//   }
+
+//   .summary-project-banner {
+//     gap: 10px;
+//   }
+
+//   .summary-project-banner .project-progress {
+//     width: 100%;
+//   }
+
+//   .summary-panel,
+//   .summary-recent {
+//     padding: 14px;
+//   }
+
+//   .summary-task-row {
+//     flex-wrap: wrap;
+//     gap: 8px;
+//   }
+
+//   .summary-task-code {
+//     min-width: 55px;
+//   }
+
+//   .summary-task-status {
+//     font-size: 8px;
+//   }
+// }
