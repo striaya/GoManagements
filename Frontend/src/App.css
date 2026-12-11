@@ -2271,3 +2271,83 @@
   color: #8490a1;
   font-size: 10px;
 }
+
+/* Recent tasks */
+
+.summary-recent {
+  padding: 20px;
+  border: 1px solid #e3e8ef;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 3px 12px #24364b08;
+}
+
+.summary-recent .summary-panel-heading {
+  margin-bottom: 15px;
+}
+
+.summary-task-list {
+  display: grid;
+}
+
+.summary-task-row {
+  min-height: 67px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 12px 3px;
+  border-bottom: 1px solid #edf0f4;
+}
+
+.summary-task-row:last-child {
+  border-bottom: 0;
+}
+
+.summary-task-row > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.summary-task-row b {
+  display: block;
+  margin-bottom: 5px;
+  color: #26344a;
+  font-size: 11px;
+}
+
+.summary-task-row small {
+  color: #8792a2;
+  font-size: 10px;
+}
+
+.summary-task-code {
+  min-width: 65px;
+  color: #8290a1;
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+}
+
+.summary-task-status {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: #e7f4fb;
+  color: #0872a4;
+  font-size: 9px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.summary-task-status.completed {
+  background: #e2f7e9;
+  color: #16844e;
+}
+
+.summary-task-status.pending {
+  background: #fff3d9;
+  color: #a66b0d;
+}
+
+.summary-task-row .priority {
+  flex-shrink: 0;
+}
