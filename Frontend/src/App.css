@@ -2203,3 +2203,71 @@
   background: #078ac3;
   transition: width 0.3s ease;
 }
+
+/* Attention panel */
+
+.summary-attention {
+  display: grid;
+  gap: 12px;
+}
+
+.attention-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 65px;
+  padding: 12px;
+  border: 1px solid #edf0f4;
+  border-radius: 10px;
+  background: #fff;
+  transition: background 0.2s ease;
+}
+
+.attention-item:hover {
+  background: #f8fafc;
+}
+
+.attention-marker {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #e8f3fb;
+  color: #0872a4;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.attention-marker.red {
+  background: #fff0ef;
+  color: #c34a42;
+}
+
+.attention-marker.orange {
+  background: #fff5e5;
+  color: #bd791b;
+}
+
+.attention-marker.blue {
+  background: #e7f4fb;
+  color: #0872a4;
+}
+
+.attention-item > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.attention-item b {
+  display: block;
+  margin-bottom: 4px;
+  color: #26344a;
+  font-size: 11px;
+}
+
+.attention-item small {
+  color: #8490a1;
+  font-size: 10px;
+}
