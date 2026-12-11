@@ -2110,3 +2110,42 @@
 .summary-project-banner .progress-track i {
   background: linear-gradient(90deg, #0872a4, #42afd5);
 }
+
+/* Summary panels */
+
+.summary-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.summary-panel {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #e3e8ef;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 3px 12px #24364b08;
+}
+
+.summary-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.summary-panel-heading h2 {
+  margin: 0;
+  color: #19263b;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.summary-panel-heading p {
+  margin: 5px 0 0;
+  color: #8792a2;
+  font-size: 10px;
+}
