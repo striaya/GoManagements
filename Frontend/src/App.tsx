@@ -15,6 +15,10 @@ function formatDateKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
+function getUserInitials(name: string) {
+  return name.trim().split(/\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase()
+}
+
 const initialTasks: Task[] = [
   { code: 'GM-101', title: 'Pemetaan skema data migrasi vendor', priority: 'Sedang', status: 'Backlog', category: 'Backend', owner: 'BS', checklist: '2/4', comments: 2, dueDate: '2026-12-16' },
   { code: 'GM-103', title: 'Panduan pengguna divisi HR', priority: 'Rendah', status: 'Backlog', category: 'Dokumentasi', owner: 'NK', checklist: '0/3', comments: 1, dueDate: '2026-12-20' },
@@ -210,6 +214,10 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
     })
     .slice(0, 5)
   const selectedDateTasks = tasksWithDeadlines.filter(task => task.dueDate === selectedCalendarDate)
+  const taskOwnerOptions = Array.from(new Set([
+    ...teamMembers.map(member => getUserInitials(member.name)),
+    ...(editing?.owner ? [editing.owner] : []),
+  ].filter(Boolean)))
   const filteredProjects = projects.filter(project =>
     `${project.name} ${project.key} ${project.description}`.toLowerCase().includes(projectSearch.trim().toLowerCase()) &&
     (projectStatusFilter === 'Semua Status' || project.status === projectStatusFilter)
@@ -548,7 +556,7 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Cari tugas (di Manajemen Tugas)..."
+                placeholder="Cari tugas (di Manajemen Tugas)..."
               />
             </label>
 
@@ -1172,7 +1180,9 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
                 </label>
                 <label>Penanggung jawab
                   <select name="owner" defaultValue={editing.owner}>
-                    {['RP', 'SD', 'BS', 'NK'].map(person => <option key={person} value={person}>{person}</option>)}
+                    {taskOwnerOptions.map(owner => (
+                      <option key={owner} value={owner}>{teamMembers.find(member => getUserInitials(member.name) === owner)?.name ?? owner}</option>
+                    ))}
                   </select>
                 </label>
               </div>
@@ -1335,6 +1345,271 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
   )
 }
 
+function UserDashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
+  const [todayDate] = useState(() => new Date())
+  const today = formatDateKey(todayDate)
+  const [activeWorkspace] = useState(() => localStorage.getItem('gomanagement_active_workspace') || 'GoManagement Corp')
+  const [tasks, setTasks] = useState<Task[]>(() => {
+    try {
+      const saved = localStorage.getItem(`gomanagement_tasks_${activeWorkspace}`) ||
+        (activeWorkspace === 'GoManagement Corp' ? localStorage.getItem('gomanagement_tasks') : null)
+      return saved ? JSON.parse(saved) as Task[] : activeWorkspace === 'GoManagement Corp' ? initialTasks : []
+    } catch {
+      return activeWorkspace === 'GoManagement Corp' ? initialTasks : []
+    }
+  })
+  const [timeEntries, setTimeEntries] = useState<TimeEntry[]>(() => {
+    try {
+      const saved = localStorage.getItem(`gomanagement_time_entries_${activeWorkspace}`)
+      return saved ? JSON.parse(saved) as TimeEntry[] : activeWorkspace === 'GoManagement Corp' ? initialTimeEntries : []
+    } catch {
+      return []
+    }
+  })
+  const [query, setQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('Semua Status')
+  const [timerTaskCode, setTimerTaskCode] = useState('')
+  const [timerRunning, setTimerRunning] = useState(false)
+  const [timerSeconds, setTimerSeconds] = useState(0)
+  const [showManualTime, setShowManualTime] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [weekStartDate] = useState(() => {
+    const date = new Date(todayDate)
+    date.setDate(date.getDate() - ((date.getDay() + 6) % 7))
+    return formatDateKey(date)
+  })
+
+  const userCode = getUserInitials(user.name)
+  const myTasks = tasks.filter(task => task.owner.toUpperCase() === userCode)
+  const timerTask = myTasks.find(task => task.code === timerTaskCode) ?? myTasks.find(task => task.status !== 'Selesai')
+  const visibleTasks = myTasks
+    .filter(task =>
+      `${task.code} ${task.title} ${task.category}`.toLowerCase().includes(query.trim().toLowerCase()) &&
+      (statusFilter === 'Semua Status' || task.status === statusFilter)
+    )
+    .sort((a, b) => (a.dueDate || '9999-12-31').localeCompare(b.dueDate || '9999-12-31'))
+  const upcomingTasks = myTasks
+    .filter(task => task.dueDate && task.status !== 'Selesai')
+    .sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''))
+    .slice(0, 5)
+  const overdueCount = myTasks.filter(task => task.dueDate && task.dueDate < today && task.status !== 'Selesai').length
+  const userTimeEntries = timeEntries.filter(entry => entry.member.toLowerCase() === user.name.toLowerCase())
+  const weeklyMinutes = userTimeEntries
+    .filter(entry => entry.date >= weekStartDate && entry.date <= today)
+    .reduce((sum, entry) => sum + entry.minutes, 0)
+
+  useEffect(() => {
+    if (!timerRunning) return
+    const interval = window.setInterval(() => setTimerSeconds(seconds => seconds + 1), 1000)
+    return () => window.clearInterval(interval)
+  }, [timerRunning])
+
+  function persistTasks(next: Task[]) {
+    setTasks(next)
+    localStorage.setItem(`gomanagement_tasks_${activeWorkspace}`, JSON.stringify(next))
+  }
+
+  function updateTaskStatus(code: string, status: string) {
+    persistTasks(tasks.map(task => task.code === code ? { ...task, status } : task))
+    setNotice('Status tugas berhasil diperbarui.')
+  }
+
+  function persistTimeEntries(next: TimeEntry[]) {
+    setTimeEntries(next)
+    localStorage.setItem(`gomanagement_time_entries_${activeWorkspace}`, JSON.stringify(next))
+  }
+
+  function nextTimeEntryId() {
+    return timeEntries.reduce((highestId, entry) => Math.max(highestId, entry.id), 0) + 1
+  }
+
+  function saveManualTime(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    const task = myTasks.find(item => item.code === String(data.get('task')))
+    const minutes = Number(data.get('hours')) * 60 + Number(data.get('minutes'))
+    if (!task || minutes <= 0) return
+
+    persistTimeEntries([{
+      id: nextTimeEntryId(),
+      task: `${task.code} · ${task.title}`,
+      member: user.name,
+      date: String(data.get('date')),
+      minutes,
+    }, ...timeEntries])
+    setShowManualTime(false)
+    setNotice('Catatan waktu berhasil disimpan.')
+  }
+
+  function toggleTimer() {
+    if (timerRunning) {
+      if (timerTask && timerSeconds > 0) {
+        persistTimeEntries([{
+          id: nextTimeEntryId(),
+          task: `${timerTask.code} · ${timerTask.title}`,
+          member: user.name,
+          date: today,
+          minutes: Math.max(1, Math.round(timerSeconds / 60)),
+        }, ...timeEntries])
+        setNotice('Waktu timer berhasil disimpan.')
+      }
+      setTimerRunning(false)
+      setTimerSeconds(0)
+      return
+    }
+    if (timerTask) {
+      setTimerTaskCode(timerTask.code)
+      setTimerRunning(true)
+      setNotice('')
+    }
+  }
+
+  function formatUserDuration(seconds: number) {
+    const hours = Math.floor(seconds / 3600)
+    const minutes = Math.floor((seconds % 3600) / 60)
+    const remainder = seconds % 60
+    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`
+  }
+
+  function formatUserMinutes(minutes: number) {
+    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}j ${String(minutes % 60).padStart(2, '0')}m`
+  }
+
+  return (
+    <div className="user-shell">
+      <header className="user-topbar">
+        <a className="user-brand" href="#user-home">
+          <img src="/gomanagement-symbol.png" alt="" />
+          <span>GoManagement<small>AREA ANGGOTA</small></span>
+        </a>
+        <div className="user-account">
+          <span className="user-avatar">{userCode || 'U'}</span>
+          <span className="user-account-info"><b>{user.name}</b><small>{user.email || 'Anggota'}</small></span>
+          <button type="button" onClick={onLogout}>Keluar</button>
+        </div>
+      </header>
+
+      <main className="user-content" id="user-home">
+        <section className="user-welcome">
+          <div>
+            <p className="eyebrow">WORKSPACE · {activeWorkspace.toUpperCase()}</p>
+            <h1>Halo, {user.name}</h1>
+            <p>Lihat tugas yang ditugaskan kepadamu, perbarui progres, dan catat waktu kerja.</p>
+          </div>
+          <span className="user-date">{todayDate.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
+        </section>
+
+        <section className="user-stats" aria-label="Ringkasan tugas saya">
+          <article><span>Tugas saya</span><strong>{myTasks.length}</strong></article>
+          <article><span>Perlu dikerjakan</span><strong>{myTasks.filter(task => task.status === 'Backlog').length}</strong></article>
+          <article><span>Sedang dikerjakan</span><strong>{myTasks.filter(task => task.status === 'Dikerjakan').length}</strong></article>
+          <article className={overdueCount ? 'user-stat-alert' : ''}><span>Tenggat terlewat</span><strong>{overdueCount}</strong></article>
+        </section>
+
+        {notice && <p className="user-notice" role="status">{notice}</p>}
+
+        <div className="user-work-grid">
+          <section className="user-panel user-task-panel">
+            <header className="user-panel-header">
+              <div><h2>Tugas Saya</h2><p>Hanya tugas dengan kode anggota {userCode || '—'} yang ditampilkan.</p></div>
+              <span>{visibleTasks.length} tugas</span>
+            </header>
+            <div className="user-task-filters">
+              <input aria-label="Cari tugas saya" value={query} onChange={event => setQuery(event.target.value)} placeholder="Cari nama, kode, atau kategori..." />
+              <select aria-label="Filter status tugas" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
+                <option>Semua Status</option>
+                {['Backlog', 'Dikerjakan', 'Review', 'Selesai'].map(status => <option key={status}>{status}</option>)}
+              </select>
+            </div>
+            <div className="user-task-list">
+              {visibleTasks.map(task => (
+                <article className="user-task-card" key={task.code}>
+                  <div className="user-task-main">
+                    <div className="user-task-badges">
+                      <span className="task-code">{task.code}</span>
+                      <span className={`priority priority-${task.priority.toLowerCase()}`}>{task.priority}</span>
+                    </div>
+                    <h3>{task.title}</h3>
+                    {task.description && <p>{task.description}</p>}
+                    <div className="user-task-meta">
+                      <span>{task.category}</span>
+                      {task.dueDate && <span className={task.dueDate < today && task.status !== 'Selesai' ? 'user-overdue' : ''}>Tenggat {new Date(`${task.dueDate}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</span>}
+                    </div>
+                  </div>
+                  <label className="user-status-control">Status
+                    <select aria-label={`Perbarui status ${task.code}`} value={task.status} onChange={event => updateTaskStatus(task.code, event.target.value)}>
+                      {['Backlog', 'Dikerjakan', 'Review', 'Selesai'].map(status => <option key={status}>{status}</option>)}
+                    </select>
+                  </label>
+                </article>
+              ))}
+              {visibleTasks.length === 0 && (
+                <div className="user-empty-state">
+                  <h3>{myTasks.length ? 'Tidak ada tugas yang cocok' : 'Belum ada tugas untukmu'}</h3>
+                  <p>{myTasks.length
+                    ? 'Coba ubah kata pencarian atau filter status.'
+                    : `Minta admin atau project manager menugaskan tugas dengan kode anggota ${userCode || 'akunmu'}.`}
+                  </p>
+                </div>
+              )}
+            </div>
+          </section>
+
+          <aside className="user-side-panels">
+            <section className="user-panel user-deadline-panel">
+              <header className="user-panel-header"><div><h2>Tenggat terdekat</h2><p>Tugas aktif dengan tanggal tenggat.</p></div></header>
+              <div className="user-deadline-list">
+                {upcomingTasks.map(task => (
+                  <article key={task.code}>
+                    <div><b>{task.title}</b><small>{task.code} · {task.status}</small></div>
+                    <time className={task.dueDate && task.dueDate < today ? 'user-overdue' : ''}>{task.dueDate ? new Date(`${task.dueDate}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : '—'}</time>
+                  </article>
+                ))}
+                {upcomingTasks.length === 0 && <p className="user-inline-empty">Tidak ada tenggat aktif.</p>}
+              </div>
+            </section>
+
+            <section className="user-panel user-time-panel">
+              <header className="user-panel-header"><div><h2>Catat waktu kerja</h2><p>Total minggu ini: <b>{formatUserMinutes(weeklyMinutes)}</b></p></div></header>
+              <div className="user-timer-controls">
+                <label>Pilih tugas
+                  <select value={timerTaskCode || timerTask?.code || ''} onChange={event => setTimerTaskCode(event.target.value)} disabled={timerRunning || myTasks.length === 0}>
+                    {myTasks.map(task => <option key={task.code} value={task.code}>{task.code} · {task.title}</option>)}
+                  </select>
+                </label>
+                <strong className={timerRunning ? 'user-timer-clock running' : 'user-timer-clock'}>{formatUserDuration(timerSeconds)}</strong>
+                <button type="button" className="admin-primary" onClick={toggleTimer} disabled={!timerTask}>
+                  {timerRunning ? 'Berhenti & simpan' : 'Mulai timer'}
+                </button>
+                <button type="button" className="user-manual-toggle" onClick={() => setShowManualTime(!showManualTime)} disabled={myTasks.length === 0}>Catat manual</button>
+              </div>
+              {myTasks.length === 0 && <p className="user-inline-empty">Kamu perlu mendapat tugas sebelum mencatat waktu.</p>}
+              {showManualTime && myTasks.length > 0 && (
+                <form className="user-manual-form" onSubmit={saveManualTime}>
+                  <label>Tugas<select name="task" required defaultValue={timerTask?.code}>{myTasks.map(task => <option key={task.code} value={task.code}>{task.code} · {task.title}</option>)}</select></label>
+                  <label>Tanggal<input name="date" type="date" required defaultValue={today} /></label>
+                  <div className="user-manual-duration">
+                    <label>Jam<input name="hours" type="number" min="0" max="24" required defaultValue="1" /></label>
+                    <label>Menit<input name="minutes" type="number" min="0" max="59" required defaultValue="0" /></label>
+                  </div>
+                  <button type="submit" className="admin-primary">Simpan catatan</button>
+                </form>
+              )}
+              <div className="user-time-entries">
+                <h3>Catatan terbaru</h3>
+                {userTimeEntries.slice(0, 3).map(entry => (
+                  <article key={entry.id}><span>{entry.task}<small>{new Date(`${entry.date}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</small></span><b>{formatUserMinutes(entry.minutes)}</b></article>
+                ))}
+                {userTimeEntries.length === 0 && <p className="user-inline-empty">Belum ada catatan waktu.</p>}
+              </div>
+            </section>
+          </aside>
+        </div>
+      </main>
+    </div>
+  )
+}
+
 function Icon({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <svg
@@ -1391,18 +1666,35 @@ function App() {
   useEffect(() => {
     void checkApiHealth().then(setHealth).catch(() => setHealth(null))
 
-    const token = localStorage.getItem('auth_token') ?? sessionStorage.getItem('auth_token')
+    const authStorage = localStorage.getItem('auth_token') ? localStorage : sessionStorage
+    const token = authStorage.getItem('auth_token')
 
     if (token) {
+      let storedUser: User | null = null
+      const serializedUser = authStorage.getItem('auth_user')
+      if (serializedUser) {
+        try {
+          const parsed = JSON.parse(serializedUser) as Partial<User>
+          if (typeof parsed.id === 'number' && typeof parsed.name === 'string' && typeof parsed.email === 'string' && typeof parsed.role === 'string') {
+            storedUser = { id: parsed.id, name: parsed.name, email: parsed.email, role: parsed.role }
+          }
+        } catch {
+          storedUser = null
+        }
+      }
+
       void apiRequest<{ claims: { user_id?: number } }>('/profile')
-        .then((profile) => setUser({
+        .then(profile => setUser(storedUser ?? {
           id: profile.claims.user_id ?? 0,
           name: 'Pengguna GoManagement',
           email: '',
+          role: 'member',
         }))
         .catch(() => {
           localStorage.removeItem('auth_token')
           sessionStorage.removeItem('auth_token')
+          localStorage.removeItem('auth_user')
+          sessionStorage.removeItem('auth_user')
         })
     }
   }, [])
@@ -1439,8 +1731,12 @@ function App() {
       })
 
       localStorage.removeItem('auth_token')
+      localStorage.removeItem('auth_user')
       sessionStorage.removeItem('auth_token')
-      ;(remember ? localStorage : sessionStorage).setItem('auth_token', result.token)
+      sessionStorage.removeItem('auth_user')
+      const authStorage = remember ? localStorage : sessionStorage
+      authStorage.setItem('auth_token', result.token)
+      authStorage.setItem('auth_user', JSON.stringify(result.user))
 
       setUser(result.user)
       setPassword('')
@@ -1453,12 +1749,18 @@ function App() {
 
   function logout() {
     localStorage.removeItem('auth_token')
+    localStorage.removeItem('auth_user')
     sessionStorage.removeItem('auth_token')
+    sessionStorage.removeItem('auth_user')
     setUser(null)
     setNotice('Anda sudah keluar dari akun.')
   }
 
-  if (user) return <AdminDashboard user={user} onLogout={logout} />
+  if (user) {
+    return user.role?.toLowerCase() === 'member'
+      ? <UserDashboard user={user} onLogout={logout} />
+      : <AdminDashboard user={user} onLogout={logout} />
+  }
 
   return (
     <div className="site-shell">

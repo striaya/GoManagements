@@ -3,7 +3,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api'
 export type ApiError = Error & { status?: number }
 
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = localStorage.getItem('auth_token')
+  const token = localStorage.getItem('auth_token') ?? sessionStorage.getItem('auth_token')
   const headers = new Headers(options.headers)
 
   if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
