@@ -7,6 +7,7 @@ type AuthResponse = { token: string; user: User; message: string }
 type AuthMode = 'login' | 'register'
 type Task = { code: string; title: string; priority: string; status: string; category: string; owner: string; checklist: string; comments: number; description?: string; dueDate?: string }
 type ProjectMember = { name: string; email: string; role: string }
+type TimeEntry = { id: number; task: string; member: string; date: string; minutes: number }
 
 const initialTasks: Task[] = [
   { code: 'GM-101', title: 'Pemetaan skema data migrasi vendor', priority: 'Sedang', status: 'Backlog', category: 'Backend', owner: 'BS', checklist: '2/4', comments: 2 },
@@ -60,6 +61,80 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
       return []
     }
   })
+
+  const [calendarDate, setCalendarDate] = useState(() => new Date(2026, 11, 1))
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState('2026-12-08')
+  const [weekStartDate] = useState(() => new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10))
+  const [selectedTimerTask, setSelectedTimerTask] = useState('GM-104')
+  const [timerRunning, setTimerRunning] = useState(false)
+  const [timerSeconds, setTimerSeconds] = useState(0)
+  const [showManualTime, setShowManualTime] = useState(false)
+  const [timeEntries, setTimeEntries] = useState<TimeEntry[]>(() => {
+    try {
+      const saved = localStorage.getItem(`gomanagement_time_entries_${activeWorkspace}`)
+      return saved ? JSON.parse(saved) as TimeEntry[] : [
+        { id: 1, task: 'GM-104 · Integrasi SSO LDAP', member: 'Raka Pratama', date: '2026-12-08', minutes: 150 },
+        { id: 2, task: 'GM-102 · Optimasi Query Keuangan', member: 'Sinta Dewi', date: '2026-12-08', minutes: 195 },
+        { id: 3, task: 'GM-098 · Konfigurasi Firewall', member: 'Budi Santoso', date: '2026-12-07', minutes: 105 },
+        { id: 4, task: 'GM-105 · Desain Portal Karyawan', member: 'Nadia Kusuma', date: '2026-12-07', minutes: 240 },
+      ]
+    } catch { return [] }
+  })
+
+  useEffect(() => {
+    if (!timerRunning) return
+    const interval = window.setInterval(() => setTimerSeconds(seconds => seconds + 1), 1000)
+    return () => window.clearInterval(interval)
+  }, [timerRunning])
+
+  function saveTimeEntries(next: TimeEntry[]) {
+    setTimeEntries(next)
+    localStorage.setItem(`gomanagement_time_entries_${activeWorkspace}`, JSON.stringify(next))
+  }
+
+  function formatDuration(totalSeconds: number) {
+    const hours = Math.floor(totalSeconds / 3600)
+    const minutes = Math.floor((totalSeconds % 3600) / 60)
+    const seconds = totalSeconds % 60
+    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+  }
+
+  function formatMinutes(totalMinutes: number) {
+    return `${String(Math.floor(totalMinutes / 60)).padStart(2, '0')}j ${String(totalMinutes % 60).padStart(2, '0')}m`
+  }
+
+  function addManualTime(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    const task = tasks.find(item => item.code === String(data.get('task')))
+    const minutes = Number(data.get('hours')) * 60 + Number(data.get('minutes'))
+    if (!task || minutes <= 0) return
+    const next = [{
+      id: Date.now(),
+      task: `${task.code} · ${task.title}`,
+      member: user.name || 'Admin',
+      date: String(data.get('date')),
+      minutes,
+    }, ...timeEntries]
+    saveTimeEntries(next)
+    setShowManualTime(false)
+  }
+
+  function toggleTimer() {
+    if (timerRunning) {
+      if (timerSeconds > 0) {
+        const task = tasks.find(item => item.code === selectedTimerTask)
+        if (task) saveTimeEntries([{
+          id: Date.now(), task: `${task.code} · ${task.title}`, member: user.name || 'Admin',
+          date: new Date().toISOString().slice(0, 10), minutes: Math.max(1, Math.round(timerSeconds / 60)),
+        }, ...timeEntries])
+      }
+      setTimerRunning(false)
+      setTimerSeconds(0)
+    } else {
+      setTimerRunning(true)
+    }
+  }
 
   const adminNav = [
     { label: 'Ringkasan', icon: '⌂' },
@@ -195,23 +270,20 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
 
   const isTaskPage = section === 'Manajemen Tugas'
   const isSummaryPage = section === 'Ringkasan'
+  const isCalendarPage = section === 'Kalender & Jadwal'
 
-  const completedTasks = tasks.filter((task) => task.status === 'Selesai').length
-  const activeTasks = tasks.filter((task) => task.status !== 'Selesai').length
-  const today = new Date().toISOString().slice(0, 10)
+  const executiveProjects = [
+    { name: 'Implementasi ERP Q4', owner: 'Raka Pratama', progress: 67, status: 'Berjalan', tone: 'blue' },
+    { name: 'Migrasi Cloud Infrastruktur', owner: 'Budi Santoso', progress: 84, status: 'Sesuai Jadwal', tone: 'green' },
+    { name: 'Portal Karyawan v2.4', owner: 'Nadia Kusuma', progress: 45, status: 'Perlu Review', tone: 'amber' },
+    { name: 'Audit Keamanan ISO 27001', owner: 'Sinta Dewi', progress: 91, status: 'Hampir Selesai', tone: 'green' },
+  ]
 
-  const overdueTasks = tasks.filter((task) =>
-    task.dueDate && task.dueDate < today && task.status !== 'Selesai'
-  )
-
-  const statusSummary = columns.map((status) => ({
-    status,
-    count: tasks.filter((task) => task.status === status).length,
-  }))
-
-  const summaryTasks = [...tasks]
-    .sort((a, b) => (a.dueDate || '9999-12-31').localeCompare(b.dueDate || '9999-12-31'))
-    .slice(0, 5)
+  const executiveActivities = [
+    { actor: 'Raka Pratama', action: 'menambahkan 3 tugas baru ke ERP Q4', time: '10 menit lalu', tone: 'blue' },
+    { actor: 'Sinta Dewi', action: 'menyelesaikan audit log akses', time: '1 jam lalu', tone: 'green' },
+    { actor: 'Kebijakan SSO', action: 'diperbarui oleh Workspace Admin', time: 'Hari ini, 08:30', tone: 'amber' },
+  ]
 
   return (
     <div className="admin-shell">
@@ -417,203 +489,162 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
 
         <div className="admin-content">
           {isSummaryPage ? (
-            <>
-              <div className="page-heading">
+            <div className="executive-dashboard">
+              <div className="executive-heading">
                 <div>
-                  <p className="eyebrow">ADMINISTRASI WORKSPACE</p>
-                  <h1>Ringkasan Workspace</h1>
-                  <p className="page-subtitle">
-                    Pantau progres tugas dan aktivitas {activeWorkspace} dari satu tempat.
-                  </p>
+                  <h1>Ringkasan Eksekutif</h1>
+                  <p>Pantau kesehatan seluruh proyek, produktivitas tim, dan aktivitas operasional perusahaan.</p>
                 </div>
-                <button className="admin-primary" onClick={() => setSection('Manajemen Tugas')}>
-                  Buka Manajemen Tugas
-                </button>
+                <div className="executive-period">Periode: {new Date().toLocaleDateString('id-ID', { month: 'short', year: 'numeric' })}</div>
               </div>
 
-              <section className="stats-grid summary-stats" aria-label="Ringkasan workspace">
-                <article className="stat-card">
-                  <span className="stat-icon blue">▤</span>
-                  <div>
-                    <small>Total Tugas</small>
-                    <strong>{tasks.length}</strong>
-                    <span className="stat-note neutral">Di seluruh status</span>
-                  </div>
+              <section className="executive-stats" aria-label="Ringkasan eksekutif">
+                <article className="executive-stat-card">
+                  <div className="executive-stat-label">Proyek Aktif</div>
+                  <div className="executive-stat-value-row"><strong>12</strong><span className="executive-chip chip-blue">4 Prioritas</span></div>
                 </article>
-
-                <article className="stat-card">
-                  <span className="stat-icon amber">◷</span>
-                  <div>
-                    <small>Sedang Berjalan</small>
-                    <strong>{activeTasks}</strong>
-                    <span className="stat-note neutral">Belum selesai</span>
-                  </div>
+                <article className="executive-stat-card">
+                  <div className="executive-stat-label">Tugas Selesai Bulan Ini</div>
+                  <div className="executive-stat-value-row"><strong className="value-green">148</strong><span className="executive-chip chip-green">+14%</span></div>
                 </article>
-
-                <article className="stat-card">
-                  <span className="stat-icon green">✓</span>
-                  <div>
-                    <small>Tugas Selesai</small>
-                    <strong>{completedTasks}</strong>
-                    <span className="stat-note neutral">
-                      {tasks.length ? `${Math.round(completedTasks / tasks.length * 100)}% dari total tugas` : 'Belum ada tugas'}
-                    </span>
-                  </div>
+                <article className="executive-stat-card">
+                  <div className="executive-stat-label">Anggota Team Aktif</div>
+                  <div className="executive-stat-value-row"><strong className="value-blue">48</strong><span className="executive-chip chip-neutral">4 Divisi</span></div>
                 </article>
-
-                <article className="stat-card">
-                  <span className="stat-icon violet">▣</span>
-                  <div>
-                    <small>Proyek Aktif</small>
-                    <strong>1</strong>
-                    <span className="stat-note neutral">{activeProject}</span>
-                  </div>
+                <article className="executive-stat-card">
+                  <div className="executive-stat-label">Total Jam Kerja Tercatat</div>
+                  <div className="executive-stat-value-row"><strong>1.284j</strong><span className="executive-chip chip-blue">92% Target</span></div>
                 </article>
               </section>
 
-              <section className="project-banner summary-project-banner">
-                <div className="project-mark">
-                  {activeProject.split(' ').slice(0, 2).map(word => word[0]).join('')}
-                </div>
-
-                <div className="project-info">
-                  <div className="project-title-row">
-                    <h2>{activeProject}</h2>
-                    <span className="status-pill">Aktif · Sprint 14</span>
-                  </div>
-
-                  <div className="project-meta">
-                    <span>Ringkasan progres proyek</span>
-                    <span className="member-stack">
-                      <i>RP</i>
-                      <i>SD</i>
-                      <i>BS</i>
-                      <i>+9</i>
-                    </span>
-                    <span>12 anggota</span>
-                  </div>
-                </div>
-
-                <div className="project-progress">
-                  <div>
-                    <span>Progres tugas</span>
-                    <b>{tasks.length ? Math.round(completedTasks / tasks.length * 100) : 0}%</b>
-                  </div>
-                  <div className="progress-track">
-                    <i style={{ width: `${tasks.length ? Math.round(completedTasks / tasks.length * 100) : 0}%` }} />
-                  </div>
-                </div>
-
-                <button className="outline-button" onClick={() => setSection('Manajemen Tugas')}>
-                  Lihat Tugas
-                </button>
-              </section>
-
-              <div className="summary-panels">
-                <section className="summary-panel">
-                  <header className="summary-panel-heading">
-                    <div>
-                      <h2>Progres Tugas</h2>
-                      <p>Distribusi pekerjaan berdasarkan status</p>
-                    </div>
-                    <button className="table-action" onClick={() => setSection('Manajemen Tugas')}>
-                      Lihat papan
-                    </button>
+              <div className="executive-content-grid">
+                <section className="executive-panel executive-project-panel">
+                  <header className="executive-panel-header">
+                    <h2>Status Proyek Strategis</h2>
+                    <button type="button" onClick={() => setSection('Proyek')}>Lihat Semua</button>
                   </header>
-
-                  <div className="summary-status-list">
-                    {statusSummary.map((item, index) => (
-                      <div className="summary-status-row" key={item.status}>
-                        <div className="summary-status-label">
-                          <span className={`column-dot dot-${index}`} />
-                          <b>{item.status}</b>
-                          <span>{item.count}</span>
-                        </div>
-                        <div className="summary-track">
-                          <i
-                            className={`summary-fill fill-${index}`}
-                            style={{ width: `${tasks.length ? item.count / tasks.length * 100 : 0}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
+                  <div className="executive-table-wrap">
+                    <table className="executive-table">
+                      <thead>
+                        <tr>
+                          <th>Nama Proyek</th>
+                          <th>Penanggung Jawab</th>
+                          <th>Progres</th>
+                          <th>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {executiveProjects.map(project => (
+                          <tr key={project.name}>
+                            <td><b>{project.name}</b></td>
+                            <td>{project.owner}</td>
+                            <td><span className="executive-progress-value">{project.progress}%</span></td>
+                            <td><span className={`executive-status status-${project.tone}`}>{project.status}</span></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 </section>
 
-                <section className="summary-panel">
-                  <header className="summary-panel-heading">
-                    <div>
-                      <h2>Perlu Perhatian</h2>
-                      <p>Tugas yang perlu ditindaklanjuti</p>
-                    </div>
+                <section className="executive-panel executive-activity-panel">
+                  <header className="executive-panel-header">
+                    <h2>Log Aktivitas Sistem</h2>
                   </header>
-
-                  <div className="summary-attention">
-                    <div className="attention-item">
-                      <span className="attention-marker red" />
-                      <div>
-                        <b>Tugas terlambat</b>
-                        <small>Lewat tenggat dan belum selesai</small>
-                      </div>
-                      <strong>{overdueTasks.length}</strong>
-                    </div>
-
-                    <div className="attention-item">
-                      <span className="attention-marker orange" />
-                      <div>
-                        <b>Prioritas tinggi</b>
-                        <small>Masih dalam proses pengerjaan</small>
-                      </div>
-                      <strong>{tasks.filter(task => task.priority === 'Tinggi' && task.status !== 'Selesai').length}</strong>
-                    </div>
-
-                    <div className="attention-item">
-                      <span className="attention-marker blue" />
-                      <div>
-                        <b>Menunggu review</b>
-                        <small>Siap diperiksa oleh tim</small>
-                      </div>
-                      <strong>{tasks.filter(task => task.status === 'Review').length}</strong>
-                    </div>
+                  <div className="executive-activity-list">
+                    {executiveActivities.map((activity, index) => (
+                      <article className="executive-activity-item" key={`${activity.actor}-${index}`}>
+                        <span className={`activity-dot dot-${activity.tone}`} />
+                        <div>
+                          <p><b>{activity.actor}</b> {activity.action}</p>
+                          <small>{activity.time}</small>
+                        </div>
+                      </article>
+                    ))}
                   </div>
                 </section>
               </div>
-
-              <section className="summary-panel summary-recent">
-                <header className="summary-panel-heading">
-                  <div>
-                    <h2>Tugas Workspace</h2>
-                    <p>Daftar tugas dengan tenggat terdekat</p>
+            </div>
+          ) : isCalendarPage ? (
+            <div className="calendar-page">
+              <section className="calendar-hero">
+                <div>
+                  <p className="eyebrow">WORKSPACE · TIME TRACKING</p>
+                  <h1>Jadwal Kalender &amp; Durasi Kerja</h1>
+                  <p className="page-subtitle">Pantau acara proyek, tenggat waktu, dan catat jam kerja tim secara terukur.</p>
+                </div>
+                <div className="timer-panel">
+                  <div className="timer-controls">
+                    <select value={selectedTimerTask} onChange={event => setSelectedTimerTask(event.target.value)} aria-label="Pilih tugas untuk timer">
+                      {tasks.map(task => <option key={task.code} value={task.code}>{task.code} · {task.title}</option>)}
+                    </select>
+                    <strong className={timerRunning ? 'timer-clock running' : 'timer-clock'}>{formatDuration(timerSeconds)}</strong>
+                    <button className="timer-start" onClick={toggleTimer} type="button">{timerRunning ? 'Ⅱ Berhenti & Simpan' : '▶ Mulai Timer'}</button>
                   </div>
-                  <button className="table-action" onClick={() => setSection('Manajemen Tugas')}>
-                    Lihat semua
-                  </button>
-                </header>
-
-                {summaryTasks.length ? (
-                  <div className="summary-task-list">
-                    {summaryTasks.map(task => (
-                      <button
-                        className="summary-task-row"
-                        key={task.code}
-                        onClick={() => {
-                          setSection('Manajemen Tugas')
-                          setQuery(task.code)
-                        }}
-                      >
-                        <span className="summary-task-code">{task.code}</span>
-                        <b>{task.title}</b>
-                        <span className={`priority priority-${task.priority.toLowerCase()}`}>{task.priority}</span>
-                        <span className={`summary-task-status status-${task.status.toLowerCase()}`}>{task.status}</span>
-                        <small>{task.dueDate || 'Belum ada tenggat'}</small>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="empty-state">Belum ada tugas pada workspace ini.</p>
-                )}
+                  <button className="manual-time-toggle" type="button" onClick={() => setShowManualTime(!showManualTime)}>＋ Catat Manual</button>
+                  {showManualTime && (
+                    <form className="manual-time-form" onSubmit={addManualTime}>
+                      <label>Tugas<select name="task" required defaultValue={selectedTimerTask}>{tasks.map(task => <option key={task.code} value={task.code}>{task.code} · {task.title}</option>)}</select></label>
+                      <label>Tanggal<input name="date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} /></label>
+                      <label>Jam<input name="hours" type="number" min="0" max="24" required defaultValue="1" /></label>
+                      <label>Menit<input name="minutes" type="number" min="0" max="59" required defaultValue="0" /></label>
+                      <button className="timer-start" type="submit">Simpan Catatan</button>
+                    </form>
+                  )}
+                </div>
               </section>
-            </>
+
+              <div className="calendar-layout">
+                <section className="calendar-card">
+                  <header className="calendar-card-header">
+                    <h2>{calendarDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</h2>
+                    <div className="calendar-month-actions">
+                      <button type="button" aria-label="Bulan sebelumnya" onClick={() => setCalendarDate(date => new Date(date.getFullYear(), date.getMonth() - 1, 1))}>‹</button>
+                      <button type="button" aria-label="Bulan berikutnya" onClick={() => setCalendarDate(date => new Date(date.getFullYear(), date.getMonth() + 1, 1))}>›</button>
+                    </div>
+                    <div className="calendar-legend"><span><i className="legend-meeting" />Rapat</span><span><i className="legend-deadline" />Deadline</span><span><i className="legend-audit" />Audit</span></div>
+                  </header>
+                  <div className="calendar-grid">
+                    {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(day => <div className="calendar-weekday" key={day}>{day}</div>)}
+                    {Array.from({ length: 42 }, (_, index) => {
+                      const firstDay = new Date(calendarDate.getFullYear(), calendarDate.getMonth(), 1)
+                      const offset = (firstDay.getDay() + 6) % 7
+                      const dayDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth(), index - offset + 1)
+                      const dateKey = `${dayDate.getFullYear()}-${String(dayDate.getMonth() + 1).padStart(2, '0')}-${String(dayDate.getDate()).padStart(2, '0')}`
+                      const isCurrentMonth = dayDate.getMonth() === calendarDate.getMonth()
+                      const eventMap: Record<string, { label: string; type: string }> = {
+                        '2026-12-08': { label: 'Sprint', type: 'meeting' },
+                        '2026-12-10': { label: 'UAT', type: 'deadline' },
+                        '2026-12-14': { label: 'Audit ISO', type: 'audit' },
+                        '2026-12-18': { label: 'Rilis v2.4', type: 'meeting' },
+                      }
+                      const event = eventMap[dateKey]
+                      return <button type="button" key={dateKey} onClick={() => setSelectedCalendarDate(dateKey)} className={`calendar-day ${isCurrentMonth ? '' : 'outside-month'} ${selectedCalendarDate === dateKey ? 'selected-day' : ''}`}><span>{String(dayDate.getDate()).padStart(2, '0')}</span>{event && <small className={`calendar-event event-${event.type}`}>{event.label}</small>}</button>
+                    })}
+                  </div>
+                  <div className="calendar-upcoming">
+                    <span className="upcoming-icon">▦</span>
+                    <div><b>{selectedCalendarDate === '2026-12-08' ? 'Sprint Review Q4' : selectedCalendarDate === '2026-12-10' ? 'User Acceptance Test' : selectedCalendarDate === '2026-12-14' ? 'Audit ISO' : selectedCalendarDate === '2026-12-18' ? 'Rilis v2.4' : 'Agenda Kalender'}</b><small>{new Date(`${selectedCalendarDate}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })} · 14:00 WIB · Ruang Rapat Utama Lt. 4</small></div>
+                  </div>
+                </section>
+
+                <aside className="calendar-side-column">
+                  <section className="weekly-total-card">
+                    <div className="weekly-total-top"><span>Total Durasi Minggu Ini</span><small>Target: 40j 00m</small></div>
+                    <div className="weekly-total-value"><strong>{formatMinutes(timeEntries.filter(entry => entry.date >= weekStartDate).reduce((sum, entry) => sum + entry.minutes, 0))}</strong><b>85% Tercapai</b></div>
+                    <div className="weekly-progress"><i /></div>
+                  </section>
+                  <section className="time-entry-card">
+                    <header><h2>Catatan Waktu Kerja (time_entry)</h2><small>{calendarDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</small></header>
+                    <div className="time-entry-labels"><b>Tugas &amp; Anggota</b><b>Durasi</b></div>
+                    <div className="time-entry-list">
+                      {timeEntries.slice(0, 8).map(entry => <article className="time-entry-row" key={entry.id}><div><b>{entry.task}</b><small>{entry.member} · {new Date(`${entry.date}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}</small></div><strong>{formatMinutes(entry.minutes)}</strong></article>)}
+                      {timeEntries.length === 0 && <p className="empty-state">Belum ada catatan waktu kerja.</p>}
+                    </div>
+                  </section>
+                </aside>
+              </div>
+            </div>
           ) : !isTaskPage ? (
             <section className="not-ready-page">
               <div className="not-ready-icon">404</div>
