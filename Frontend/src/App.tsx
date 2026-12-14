@@ -6,6 +6,8 @@ type User = { id: number; name: string; email: string; role?: string }
 type AuthResponse = { token: string; user: User; message: string }
 type AuthMode = 'login' | 'register'
 type Task = { code: string; title: string; priority: string; status: string; category: string; owner: string; checklist: string; comments: number; description?: string; dueDate?: string }
+type ProjectStatus = 'active' | 'on_hold' | 'completed'
+type Project = { id: number; name: string; key: string; description: string; status: ProjectStatus; color: string; ownerName: string }
 type ProjectMember = { name: string; email: string; role: string }
 type TimeEntry = { id: number; task: string; member: string; date: string; minutes: number }
 
@@ -29,11 +31,32 @@ const initialTimeEntries: TimeEntry[] = [
   { id: 4, task: 'GM-105 · Desain Portal Karyawan', member: 'Nadia Kusuma', date: '2026-12-13', minutes: 240 },
 ]
 
+const initialProjects: Project[] = [
+  { id: 1, name: 'Implementasi ERP Q4', key: 'ERPQ4', description: 'Implementasi sistem ERP perusahaan dan migrasi proses bisnis.', status: 'active', color: 'project-blue', ownerName: 'Raka Pratama' },
+  { id: 2, name: 'Migrasi Cloud Infrastruktur', key: 'CLOUD', description: 'Pemindahan infrastruktur dan layanan perusahaan ke cloud.', status: 'active', color: 'project-green', ownerName: 'Bima Saputra' },
+  { id: 3, name: 'Portal Karyawan v2.4', key: 'PORTAL', description: 'Pengembangan portal layanan untuk seluruh karyawan.', status: 'on_hold', color: 'project-orange', ownerName: 'Nadia Kusuma' },
+  { id: 4, name: 'Audit Keamanan ISO 27001', key: 'ISO27001', description: 'Persiapan audit keamanan dan pemenuhan kontrol ISO 27001.', status: 'completed', color: 'project-gray', ownerName: 'Sinta Dewi' },
+]
+
+const projectStatusOptions: { value: ProjectStatus; label: string }[] = [
+  { value: 'active', label: 'Aktif' },
+  { value: 'on_hold', label: 'Ditunda' },
+  { value: 'completed', label: 'Selesai' },
+]
+
 function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [todayDate] = useState(() => new Date())
   const today = formatDateKey(todayDate)
   const [section, setSection] = useState('Manajemen Tugas')
   const [activeWorkspace, setActiveWorkspace] = useState(() => localStorage.getItem('gomanagement_active_workspace') || 'GoManagement Corp')
+  const [projects, setProjects] = useState<Project[]>(() => {
+    try {
+      const saved = localStorage.getItem(`gomanagement_projects_${activeWorkspace}`)
+      return saved ? JSON.parse(saved) as Project[] : activeWorkspace === 'GoManagement Corp' ? initialProjects : []
+    } catch {
+      return activeWorkspace === 'GoManagement Corp' ? initialProjects : []
+    }
+  })
   const [tasks, setTasks] = useState<Task[]>(() => {
     try {
       const saved = localStorage.getItem(`gomanagement_tasks_${activeWorkspace}`) || (activeWorkspace === 'GoManagement Corp' ? localStorage.getItem('gomanagement_tasks') : null)
@@ -59,6 +82,11 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
     }
   })
   const [activeProject, setActiveProject] = useState('Implementasi ERP Q4')
+  const [projectFormOpen, setProjectFormOpen] = useState(false)
+  const [editingProject, setEditingProject] = useState<Project | null>(null)
+  const [projectFormError, setProjectFormError] = useState('')
+  const [projectSearch, setProjectSearch] = useState('')
+  const [projectStatusFilter, setProjectStatusFilter] = useState('Semua Status')
   const [showMembers, setShowMembers] = useState(false)
   const [showNotifications, setShowNotifications] = useState(false)
   const [notificationsRead, setNotificationsRead] = useState(false)
@@ -158,13 +186,6 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
     { label: 'Pengaturan', icon: '⚙' },
   ]
 
-  const projects = [
-    { name: 'Implementasi ERP Q4', color: 'project-blue' },
-    { name: 'Migrasi Cloud Infrastruktur', color: 'project-green' },
-    { name: 'Portal Karyawan v2.4', color: 'project-orange' },
-    { name: 'Audit Keamanan ISO 27001', color: 'project-gray' },
-  ]
-
   const columns = ['Backlog', 'Dikerjakan', 'Review', 'Selesai']
   const completedTaskCount = tasks.filter(task => task.status === 'Selesai').length
   const inProgressTaskCount = tasks.filter(task => task.status === 'Dikerjakan').length
@@ -189,6 +210,10 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
     })
     .slice(0, 5)
   const selectedDateTasks = tasksWithDeadlines.filter(task => task.dueDate === selectedCalendarDate)
+  const filteredProjects = projects.filter(project =>
+    `${project.name} ${project.key} ${project.description}`.toLowerCase().includes(projectSearch.trim().toLowerCase()) &&
+    (projectStatusFilter === 'Semua Status' || project.status === projectStatusFilter)
+  )
 
   const visibleTasks = tasks.filter((task) =>
     `${task.code} ${task.title} ${task.owner} ${task.category}`.toLowerCase().includes(query.toLowerCase()) &&
@@ -210,6 +235,64 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
   function saveTasks(next: Task[]) {
     setTasks(next)
     localStorage.setItem(`gomanagement_tasks_${activeWorkspace}`, JSON.stringify(next))
+  }
+
+  function saveProjects(next: Project[]) {
+    setProjects(next)
+    localStorage.setItem(`gomanagement_projects_${activeWorkspace}`, JSON.stringify(next))
+  }
+
+  function openProjectForm(project: Project | null = null) {
+    setEditingProject(project)
+    setProjectFormError('')
+    setProjectFormOpen(true)
+  }
+
+  function saveProject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    const name = String(data.get('name')).trim()
+    const key = String(data.get('key')).trim().toUpperCase()
+    const description = String(data.get('description')).trim()
+    const status = projectStatusOptions.find(option => option.value === data.get('status'))?.value
+
+    if (!status) {
+      setProjectFormError('Pilih status proyek yang valid.')
+      return
+    }
+
+    if (projects.some(project => project.key.toLowerCase() === key.toLowerCase() && project.id !== editingProject?.id)) {
+      setProjectFormError('Kode proyek sudah digunakan di workspace ini.')
+      return
+    }
+
+    const project: Project = {
+      id: editingProject?.id ?? Date.now(),
+      name,
+      key,
+      description,
+      status,
+      color: editingProject?.color ?? ['project-blue', 'project-green', 'project-orange', 'project-gray'][projects.length % 4],
+      ownerName: editingProject?.ownerName ?? user.name ?? 'Admin',
+    }
+    const next = editingProject
+      ? projects.map(item => item.id === editingProject.id ? project : item)
+      : [project, ...projects]
+
+    saveProjects(next)
+    setActiveProject(project.name)
+    setSection('Proyek')
+    setProjectFormOpen(false)
+    setEditingProject(null)
+    setProjectFormError('')
+  }
+
+  function removeProject(project: Project) {
+    if (!window.confirm(`Hapus proyek "${project.name}"? Data tugas di workspace tidak ikut dihapus.`)) return
+
+    const next = projects.filter(item => item.id !== project.id)
+    saveProjects(next)
+    if (activeProject === project.name) setActiveProject(next[0]?.name ?? '')
   }
 
   function saveTask(event: FormEvent<HTMLFormElement>) {
@@ -288,8 +371,12 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
       (name === 'GoManagement Corp' ? localStorage.getItem('gomanagement_tasks') : null)
 
     const nextTasks = saved ? JSON.parse(saved) as Task[] : name === 'GoManagement Corp' ? initialTasks : []
+    const savedProjects = localStorage.getItem(`gomanagement_projects_${name}`)
+    const nextProjects = savedProjects ? JSON.parse(savedProjects) as Project[] : name === 'GoManagement Corp' ? initialProjects : []
     const savedTimeEntries = localStorage.getItem(`gomanagement_time_entries_${name}`)
     setTasks(nextTasks)
+    setProjects(nextProjects)
+    setActiveProject(nextProjects[0]?.name ?? '')
     setTimeEntries(savedTimeEntries ? JSON.parse(savedTimeEntries) as TimeEntry[] : name === 'GoManagement Corp' ? initialTimeEntries : [])
     setSelectedTimerTask(nextTasks[0]?.code ?? '')
     setTimerRunning(false)
@@ -399,13 +486,16 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
         <div className="project-list-section">
           <div className="project-list-heading">
             <p>DAFTAR PROYEK</p>
-            <span>{projects.length}</span>
+            <div>
+              <span>{projects.length}</span>
+              <button type="button" aria-label="Buat proyek baru" onClick={() => openProjectForm()}>＋</button>
+            </div>
           </div>
 
           <div className="sidebar-project-list">
             {projects.map((project) => (
               <button
-                key={project.name}
+                key={project.id}
                 className={`sidebar-project ${activeProject === project.name ? 'selected' : ''}`}
                 onClick={() => {
                   setActiveProject(project.name)
@@ -619,6 +709,69 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
                   </div>
                 </section>
               </div>
+            </div>
+          ) : section === 'Proyek' ? (
+            <div className="projects-page">
+              <div className="page-heading">
+                <div>
+                  <p className="eyebrow">WORKSPACE · {activeWorkspace.toUpperCase()}</p>
+                  <h1>Manajemen Proyek</h1>
+                  <p className="page-subtitle">Buat dan kelola proyek. Kode proyek harus unik di dalam workspace ini.</p>
+                </div>
+                <button className="admin-primary" type="button" onClick={() => openProjectForm()}>
+                  <span>＋</span> Buat Proyek
+                </button>
+              </div>
+
+              <section className="project-stats-grid" aria-label="Ringkasan proyek">
+                <article><span>Total proyek</span><strong>{projects.length}</strong></article>
+                <article><span>Aktif</span><strong>{projects.filter(project => project.status === 'active').length}</strong></article>
+                <article><span>Ditunda</span><strong>{projects.filter(project => project.status === 'on_hold').length}</strong></article>
+                <article><span>Selesai</span><strong>{projects.filter(project => project.status === 'completed').length}</strong></article>
+              </section>
+
+              <div className="project-library-toolbar">
+                <label>
+                  <span aria-hidden="true">⌕</span>
+                  <input value={projectSearch} onChange={event => setProjectSearch(event.target.value)} placeholder="Cari nama, kode, atau deskripsi proyek..." />
+                </label>
+                <select aria-label="Filter status proyek" value={projectStatusFilter} onChange={event => setProjectStatusFilter(event.target.value)}>
+                  <option>Semua Status</option>
+                  {projectStatusOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+                <small>{filteredProjects.length} dari {projects.length} proyek</small>
+              </div>
+
+              {filteredProjects.length > 0 ? (
+                <div className="project-card-grid">
+                  {filteredProjects.map(project => (
+                    <article className={`project-card ${activeProject === project.name ? 'selected' : ''}`} key={project.id}>
+                      <div className="project-card-top">
+                        <div className="project-card-key"><i className={project.color} />{project.key}</div>
+                        <span className={`project-status-badge status-${project.status}`}>
+                          {projectStatusOptions.find(option => option.value === project.status)?.label}
+                        </span>
+                      </div>
+                      <h2>{project.name}</h2>
+                      <p>{project.description || 'Belum ada deskripsi proyek.'}</p>
+                      <small className="project-owner">Penanggung jawab: {project.ownerName || 'Belum ditentukan'}</small>
+                      <div className="project-card-actions">
+                        <button type="button" className="table-action" onClick={() => {
+                          setActiveProject(project.name)
+                          openProjectForm(project)
+                        }}>Ubah</button>
+                        <button type="button" className="table-action danger" onClick={() => removeProject(project)}>Hapus</button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className="project-empty-state">
+                  <h2>{projects.length ? 'Tidak ada proyek yang cocok' : 'Belum ada proyek'}</h2>
+                  <p>{projects.length ? 'Coba ubah kata pencarian atau filter status.' : 'Buat proyek pertama untuk mencatat nama, kode, deskripsi, dan statusnya.'}</p>
+                  {projects.length === 0 && <button className="admin-primary" type="button" onClick={() => openProjectForm()}><span>＋</span> Buat Proyek</button>}
+                </div>
+              )}
             </div>
           ) : isCalendarPage ? (
             <div className="calendar-page">
@@ -1048,6 +1201,56 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
                   setEditing(null)
                 }}>Batal</button>
                 <button className="admin-primary" type="submit">Simpan Tugas</button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {projectFormOpen && (
+          <div className="modal-backdrop" onMouseDown={event => {
+            if (event.target === event.currentTarget) {
+              setProjectFormOpen(false)
+              setEditingProject(null)
+              setProjectFormError('')
+            }
+          }}>
+            <form className="task-modal project-modal" onSubmit={saveProject}>
+              <button type="button" className="modal-close" aria-label="Tutup form proyek" onClick={() => {
+                setProjectFormOpen(false)
+                setEditingProject(null)
+                setProjectFormError('')
+              }}>×</button>
+              <p className="eyebrow">WORKSPACE · {activeWorkspace.toUpperCase()}</p>
+              <h2>{editingProject ? 'Ubah proyek' : 'Buat proyek baru'}</h2>
+              <p className="workspace-modal-copy">Isi identitas proyek dan pilih statusnya. Kode proyek harus unik di workspace ini.</p>
+
+              <label>Nama proyek
+                <input autoFocus name="name" required minLength={2} maxLength={100} defaultValue={editingProject?.name ?? ''} placeholder="Contoh: Implementasi ERP" />
+              </label>
+
+              <label>Kode proyek
+                <input name="key" required minLength={2} maxLength={12} pattern="[A-Za-z0-9_-]+" defaultValue={editingProject?.key ?? ''} placeholder="Contoh: ERPQ4" />
+                <small className="project-key-help">2–12 karakter: huruf, angka, tanda hubung, atau garis bawah. Kode disimpan dalam huruf kapital.</small>
+              </label>
+
+              <label>Deskripsi
+                <textarea name="description" rows={4} maxLength={500} defaultValue={editingProject?.description ?? ''} placeholder="Tujuan dan ruang lingkup proyek..." />
+              </label>
+
+              <label>Status proyek
+                <select name="status" defaultValue={editingProject?.status ?? 'active'}>
+                  {projectStatusOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+              </label>
+
+              {projectFormError && <p className="form-message error-message" role="alert">{projectFormError}</p>}
+              <div className="modal-actions">
+                <button type="button" className="outline-button" onClick={() => {
+                  setProjectFormOpen(false)
+                  setEditingProject(null)
+                  setProjectFormError('')
+                }}>Batal</button>
+                <button className="admin-primary" type="submit">{editingProject ? 'Simpan Perubahan' : 'Buat Proyek'}</button>
               </div>
             </form>
           </div>

@@ -2206,3 +2206,50 @@
   .summary-time-total span { text-align: left; }
   .calendar-date-task { align-items: flex-start; flex-direction: column; }
 }
+
+.project-list-heading > div { display: flex; align-items: center; gap: 6px; }
+.project-list-heading button { width: 23px; height: 23px; border: 0; border-radius: 6px; color: #0872a4; background: #e5f4fb; font-size: 15px; line-height: 1; cursor: pointer; }
+.projects-page { max-width: 1500px; margin: 0 auto; }
+.project-stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.project-stats-grid article { display: flex; align-items: center; justify-content: space-between; min-height: 70px; padding: 14px 16px; border: 1px solid #e3e8ef; border-radius: 11px; background: #fff; }
+.project-stats-grid span { color: #657184; font-size: 11px; font-weight: 650; }
+.project-stats-grid strong { color: #172238; font-size: 23px; }
+.project-library-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding: 12px; border: 1px solid #e3e8ef; border-radius: 10px; background: #fff; }
+.project-library-toolbar label { min-width: 180px; flex: 1; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid #dfe6ee; border-radius: 7px; color: #778398; }
+.project-library-toolbar input { width: 100%; min-height: 36px; border: 0; outline: 0; color: #26354a; font: inherit; font-size: 11px; }
+.project-library-toolbar select { min-height: 38px; padding: 0 10px; border: 1px solid #dfe6ee; border-radius: 7px; background: #fff; color: #46546a; font-size: 11px; }
+.project-library-toolbar > small { color: #7c8798; font-size: 10px; white-space: nowrap; }
+.project-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.project-card { min-width: 0; padding: 17px; border: 1px solid #e3e8ef; border-radius: 12px; background: #fff; box-shadow: 0 2px 6px #24364b05; }
+.project-card.selected { border-color: #9dcfe4; box-shadow: 0 0 0 2px #e2f3fb; }
+.project-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.project-card-key { display: flex; align-items: center; gap: 8px; color: #56647a; font: 700 10px ui-monospace, monospace; }
+.project-card-key i { width: 9px; height: 9px; border-radius: 50%; background: #078ac3; }
+.project-card-key i.project-green { background: #198b50; }
+.project-card-key i.project-orange { background: #d66c0a; }
+.project-card-key i.project-gray { background: #718096; }
+.project-status-badge { padding: 5px 9px; border-radius: 99px; font-size: 10px; font-weight: 700; }
+.project-status-badge.status-active { color: #17683e; background: #dcf8e8; }
+.project-status-badge.status-on_hold { color: #80500d; background: #fff2c9; }
+.project-status-badge.status-completed { color: #145875; background: #e1f3fb; }
+.project-card h2 { margin: 15px 0 7px; color: #172238; font-size: 16px; }
+.project-card > p { min-height: 36px; margin: 0; color: #657184; font-size: 11px; line-height: 1.55; }
+.project-owner { display: block; margin-top: 13px; color: #7a8698; font-size: 10px; }
+.project-card-actions { display: flex; justify-content: flex-end; gap: 5px; margin-top: 13px; padding-top: 11px; border-top: 1px solid #edf0f4; }
+.project-empty-state { padding: 52px 20px; border: 1px dashed #d5dee8; border-radius: 12px; background: #fff; text-align: center; }
+.project-empty-state h2 { margin: 0; color: #27364b; font-size: 17px; }
+.project-empty-state p { margin: 8px 0 16px; color: #748095; font-size: 12px; }
+.project-modal { width: min(520px, 100%); max-height: calc(100vh - 36px); overflow: auto; }
+.project-modal textarea { width: 100%; min-height: 90px; resize: vertical; padding: 10px 11px; border: 1px solid #dfe6ee; border-radius: 7px; color: #26354a; font: inherit; font-size: 12px; }
+.project-key-help { margin-top: -3px; color: #7c8798; font-size: 10px; font-weight: 450; line-height: 1.4; }
+
+@media (max-width: 850px) {
+  .project-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .project-card-grid { grid-template-columns: 1fr; }
+  .project-library-toolbar { align-items: stretch; flex-wrap: wrap; }
+  .project-library-toolbar label { flex-basis: 100%; }
+  .project-library-toolbar select { flex: 1; }
+  .project-library-toolbar > small { align-self: center; }
+}
