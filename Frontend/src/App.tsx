@@ -9,16 +9,29 @@ type Task = { code: string; title: string; priority: string; status: string; cat
 type ProjectMember = { name: string; email: string; role: string }
 type TimeEntry = { id: number; task: string; member: string; date: string; minutes: number }
 
+function formatDateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
 const initialTasks: Task[] = [
-  { code: 'GM-101', title: 'Pemetaan skema data migrasi vendor', priority: 'Sedang', status: 'Backlog', category: 'Backend', owner: 'BS', checklist: '2/4', comments: 2 },
-  { code: 'GM-103', title: 'Panduan pengguna divisi HR', priority: 'Rendah', status: 'Backlog', category: 'Dokumentasi', owner: 'NK', checklist: '0/3', comments: 1 },
-  { code: 'GM-104', title: 'Integrasi SSO corporate LDAP', priority: 'Tinggi', status: 'Dikerjakan', category: 'Keamanan', owner: 'RP', checklist: '3/5', comments: 4 },
-  { code: 'GM-102', title: 'Optimasi query laporan keuangan', priority: 'Tinggi', status: 'Dikerjakan', category: 'Database', owner: 'SD', checklist: '2/3', comments: 3 },
-  { code: 'GM-105', title: 'Desain antarmuka portal karyawan', priority: 'Sedang', status: 'Review', category: 'UI/UX', owner: 'NK', checklist: '5/5', comments: 0 },
-  { code: 'GM-098', title: 'Konfigurasi firewall & VPN perusahaan', priority: 'Selesai', status: 'Selesai', category: 'Infrastruktur', owner: 'BS', checklist: '4/4', comments: 0 },
+  { code: 'GM-101', title: 'Pemetaan skema data migrasi vendor', priority: 'Sedang', status: 'Backlog', category: 'Backend', owner: 'BS', checklist: '2/4', comments: 2, dueDate: '2026-12-16' },
+  { code: 'GM-103', title: 'Panduan pengguna divisi HR', priority: 'Rendah', status: 'Backlog', category: 'Dokumentasi', owner: 'NK', checklist: '0/3', comments: 1, dueDate: '2026-12-20' },
+  { code: 'GM-104', title: 'Integrasi SSO corporate LDAP', priority: 'Tinggi', status: 'Dikerjakan', category: 'Keamanan', owner: 'RP', checklist: '3/5', comments: 4, dueDate: '2026-12-15' },
+  { code: 'GM-102', title: 'Optimasi query laporan keuangan', priority: 'Tinggi', status: 'Dikerjakan', category: 'Database', owner: 'SD', checklist: '2/3', comments: 3, dueDate: '2026-12-17' },
+  { code: 'GM-105', title: 'Desain antarmuka portal karyawan', priority: 'Sedang', status: 'Review', category: 'UI/UX', owner: 'NK', checklist: '5/5', comments: 0, dueDate: '2026-12-18' },
+  { code: 'GM-098', title: 'Konfigurasi firewall & VPN perusahaan', priority: 'Rendah', status: 'Selesai', category: 'Infrastruktur', owner: 'BS', checklist: '4/4', comments: 0, dueDate: '2026-12-10' },
+]
+
+const initialTimeEntries: TimeEntry[] = [
+  { id: 1, task: 'GM-104 · Integrasi SSO LDAP', member: 'Raka Pratama', date: '2026-12-14', minutes: 150 },
+  { id: 2, task: 'GM-102 · Optimasi Query Keuangan', member: 'Sinta Dewi', date: '2026-12-14', minutes: 195 },
+  { id: 3, task: 'GM-098 · Konfigurasi Firewall', member: 'Budi Santoso', date: '2026-12-13', minutes: 105 },
+  { id: 4, task: 'GM-105 · Desain Portal Karyawan', member: 'Nadia Kusuma', date: '2026-12-13', minutes: 240 },
 ]
 
 function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
+  const [todayDate] = useState(() => new Date())
+  const today = formatDateKey(todayDate)
   const [section, setSection] = useState('Manajemen Tugas')
   const [activeWorkspace, setActiveWorkspace] = useState(() => localStorage.getItem('gomanagement_active_workspace') || 'GoManagement Corp')
   const [tasks, setTasks] = useState<Task[]>(() => {
@@ -62,9 +75,13 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
     }
   })
 
-  const [calendarDate, setCalendarDate] = useState(() => new Date(2026, 11, 1))
-  const [selectedCalendarDate, setSelectedCalendarDate] = useState('2026-12-08')
-  const [weekStartDate] = useState(() => new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10))
+  const [calendarDate, setCalendarDate] = useState(() => new Date(todayDate.getFullYear(), todayDate.getMonth(), 1))
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState(() => formatDateKey(todayDate))
+  const [weekStartDate] = useState(() => {
+    const date = new Date(todayDate)
+    date.setDate(date.getDate() - ((date.getDay() + 6) % 7))
+    return formatDateKey(date)
+  })
   const [selectedTimerTask, setSelectedTimerTask] = useState('GM-104')
   const [timerRunning, setTimerRunning] = useState(false)
   const [timerSeconds, setTimerSeconds] = useState(0)
@@ -72,12 +89,7 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
   const [timeEntries, setTimeEntries] = useState<TimeEntry[]>(() => {
     try {
       const saved = localStorage.getItem(`gomanagement_time_entries_${activeWorkspace}`)
-      return saved ? JSON.parse(saved) as TimeEntry[] : [
-        { id: 1, task: 'GM-104 · Integrasi SSO LDAP', member: 'Raka Pratama', date: '2026-12-08', minutes: 150 },
-        { id: 2, task: 'GM-102 · Optimasi Query Keuangan', member: 'Sinta Dewi', date: '2026-12-08', minutes: 195 },
-        { id: 3, task: 'GM-098 · Konfigurasi Firewall', member: 'Budi Santoso', date: '2026-12-07', minutes: 105 },
-        { id: 4, task: 'GM-105 · Desain Portal Karyawan', member: 'Nadia Kusuma', date: '2026-12-07', minutes: 240 },
-      ]
+      return saved ? JSON.parse(saved) as TimeEntry[] : activeWorkspace === 'GoManagement Corp' ? initialTimeEntries : []
     } catch { return [] }
   })
 
@@ -126,7 +138,7 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
         const task = tasks.find(item => item.code === selectedTimerTask)
         if (task) saveTimeEntries([{
           id: Date.now(), task: `${task.code} · ${task.title}`, member: user.name || 'Admin',
-          date: new Date().toISOString().slice(0, 10), minutes: Math.max(1, Math.round(timerSeconds / 60)),
+          date: formatDateKey(new Date()), minutes: Math.max(1, Math.round(timerSeconds / 60)),
         }, ...timeEntries])
       }
       setTimerRunning(false)
@@ -154,6 +166,29 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
   ]
 
   const columns = ['Backlog', 'Dikerjakan', 'Review', 'Selesai']
+  const completedTaskCount = tasks.filter(task => task.status === 'Selesai').length
+  const inProgressTaskCount = tasks.filter(task => task.status === 'Dikerjakan').length
+  const overdueTaskCount = tasks.filter(task => task.dueDate && task.dueDate < today && task.status !== 'Selesai').length
+  const completionPercentage = tasks.length ? Math.round(completedTaskCount / tasks.length * 100) : 0
+  const weeklyMinutes = timeEntries
+    .filter(entry => entry.date >= weekStartDate && entry.date <= today)
+    .reduce((sum, entry) => sum + entry.minutes, 0)
+  const weeklyProgress = Math.min(100, Math.round(weeklyMinutes / (40 * 60) * 100))
+  const monthKey = `${calendarDate.getFullYear()}-${String(calendarDate.getMonth() + 1).padStart(2, '0')}`
+  const monthTimeEntries = timeEntries.filter(entry => entry.date.startsWith(monthKey))
+  const tasksWithDeadlines = tasks
+    .filter((task): task is Task & { dueDate: string } => Boolean(task.dueDate))
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+  const summaryDeadlineTasks = tasksWithDeadlines
+    .filter(task => task.status !== 'Selesai')
+    .sort((a, b) => {
+      const aIsOverdue = a.dueDate < today
+      const bIsOverdue = b.dueDate < today
+      if (aIsOverdue !== bIsOverdue) return aIsOverdue ? -1 : 1
+      return a.dueDate.localeCompare(b.dueDate)
+    })
+    .slice(0, 5)
+  const selectedDateTasks = tasksWithDeadlines.filter(task => task.dueDate === selectedCalendarDate)
 
   const visibleTasks = tasks.filter((task) =>
     `${task.code} ${task.title} ${task.owner} ${task.category}`.toLowerCase().includes(query.toLowerCase()) &&
@@ -198,12 +233,13 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
       ? tasks.map((item) => item.code === editing.code ? task : item)
       : [...tasks, task]
     )
+    if (!selectedTimerTask) setSelectedTimerTask(task.code)
 
     setShowForm(false)
     setEditing(null)
   }
 
-  function openNewTask(status = 'Backlog') {
+  function openNewTask(status = 'Backlog', dueDate = '') {
     setEditing({
       code: '',
       title: '',
@@ -213,7 +249,14 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
       owner: 'RP',
       checklist: '0/0',
       comments: 0,
+      dueDate,
     })
+    setShowForm(true)
+  }
+
+  function openTask(task: Task) {
+    setSection('Manajemen Tugas')
+    setEditing(task)
     setShowForm(true)
   }
 
@@ -224,16 +267,33 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
   function removeTask(code: string) {
     if (window.confirm('Hapus tugas ini?')) {
       saveTasks(tasks.filter((task) => task.code !== code))
+      if (selectedTimerTask === code) {
+        setSelectedTimerTask(tasks.find(task => task.code !== code)?.code ?? '')
+        setTimerRunning(false)
+        setTimerSeconds(0)
+      }
       setShowForm(false)
       setEditing(null)
     }
+  }
+
+  function changeCalendarMonth(offset: number) {
+    const nextMonth = new Date(calendarDate.getFullYear(), calendarDate.getMonth() + offset, 1)
+    setCalendarDate(nextMonth)
+    setSelectedCalendarDate(formatDateKey(nextMonth))
   }
 
   function chooseWorkspace(name: string) {
     const saved = localStorage.getItem(`gomanagement_tasks_${name}`) ||
       (name === 'GoManagement Corp' ? localStorage.getItem('gomanagement_tasks') : null)
 
-    setTasks(saved ? JSON.parse(saved) as Task[] : [])
+    const nextTasks = saved ? JSON.parse(saved) as Task[] : name === 'GoManagement Corp' ? initialTasks : []
+    const savedTimeEntries = localStorage.getItem(`gomanagement_time_entries_${name}`)
+    setTasks(nextTasks)
+    setTimeEntries(savedTimeEntries ? JSON.parse(savedTimeEntries) as TimeEntry[] : name === 'GoManagement Corp' ? initialTimeEntries : [])
+    setSelectedTimerTask(nextTasks[0]?.code ?? '')
+    setTimerRunning(false)
+    setTimerSeconds(0)
     setActiveWorkspace(name)
     localStorage.setItem('gomanagement_active_workspace', name)
     setWorkspaceOpen(false)
@@ -271,19 +331,6 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
   const isTaskPage = section === 'Manajemen Tugas'
   const isSummaryPage = section === 'Ringkasan'
   const isCalendarPage = section === 'Kalender & Jadwal'
-
-  const executiveProjects = [
-    { name: 'Implementasi ERP Q4', owner: 'Raka Pratama', progress: 67, status: 'Berjalan', tone: 'blue' },
-    { name: 'Migrasi Cloud Infrastruktur', owner: 'Budi Santoso', progress: 84, status: 'Sesuai Jadwal', tone: 'green' },
-    { name: 'Portal Karyawan v2.4', owner: 'Nadia Kusuma', progress: 45, status: 'Perlu Review', tone: 'amber' },
-    { name: 'Audit Keamanan ISO 27001', owner: 'Sinta Dewi', progress: 91, status: 'Hampir Selesai', tone: 'green' },
-  ]
-
-  const executiveActivities = [
-    { actor: 'Raka Pratama', action: 'menambahkan 3 tugas baru ke ERP Q4', time: '10 menit lalu', tone: 'blue' },
-    { actor: 'Sinta Dewi', action: 'menyelesaikan audit log akses', time: '1 jam lalu', tone: 'green' },
-    { actor: 'Kebijakan SSO', action: 'diperbarui oleh Workspace Admin', time: 'Hari ini, 08:30', tone: 'amber' },
-  ]
 
   return (
     <div className="admin-shell">
@@ -411,7 +458,7 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Cari tugas, proyek, atau anggota..."
+                  placeholder="Cari tugas (di Manajemen Tugas)..."
               />
             </label>
 
@@ -492,75 +539,83 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
             <div className="executive-dashboard">
               <div className="executive-heading">
                 <div>
-                  <h1>Ringkasan Eksekutif</h1>
-                  <p>Pantau kesehatan seluruh proyek, produktivitas tim, dan aktivitas operasional perusahaan.</p>
+                  <h1>Ringkasan Workspace</h1>
+                  <p>Ikhtisar tugas dan waktu kerja di {activeWorkspace}. Angka diperbarui dari data workspace ini.</p>
                 </div>
-                <div className="executive-period">Periode: {new Date().toLocaleDateString('id-ID', { month: 'short', year: 'numeric' })}</div>
+                <div className="executive-period">Hari ini: {todayDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
               </div>
 
-              <section className="executive-stats" aria-label="Ringkasan eksekutif">
+              <section className="executive-stats" aria-label="Ringkasan tugas">
                 <article className="executive-stat-card">
-                  <div className="executive-stat-label">Proyek Aktif</div>
-                  <div className="executive-stat-value-row"><strong>12</strong><span className="executive-chip chip-blue">4 Prioritas</span></div>
+                  <div className="executive-stat-label">Total tugas</div>
+                  <div className="executive-stat-value-row"><strong>{tasks.length}</strong><span className="executive-chip chip-blue">Workspace aktif</span></div>
                 </article>
                 <article className="executive-stat-card">
-                  <div className="executive-stat-label">Tugas Selesai Bulan Ini</div>
-                  <div className="executive-stat-value-row"><strong className="value-green">148</strong><span className="executive-chip chip-green">+14%</span></div>
+                  <div className="executive-stat-label">Sedang dikerjakan</div>
+                  <div className="executive-stat-value-row"><strong className="value-blue">{inProgressTaskCount}</strong><span className="executive-chip chip-neutral">dari {tasks.length} tugas</span></div>
                 </article>
                 <article className="executive-stat-card">
-                  <div className="executive-stat-label">Anggota Team Aktif</div>
-                  <div className="executive-stat-value-row"><strong className="value-blue">48</strong><span className="executive-chip chip-neutral">4 Divisi</span></div>
+                  <div className="executive-stat-label">Tugas selesai</div>
+                  <div className="executive-stat-value-row"><strong className="value-green">{completedTaskCount}</strong><span className="executive-chip chip-green">{completionPercentage}% dari total</span></div>
                 </article>
                 <article className="executive-stat-card">
-                  <div className="executive-stat-label">Total Jam Kerja Tercatat</div>
-                  <div className="executive-stat-value-row"><strong>1.284j</strong><span className="executive-chip chip-blue">92% Target</span></div>
+                  <div className="executive-stat-label">Tenggat terlewat</div>
+                  <div className="executive-stat-value-row"><strong className={overdueTaskCount ? '' : 'value-green'}>{overdueTaskCount}</strong><span className="executive-chip chip-neutral">belum selesai</span></div>
                 </article>
               </section>
 
               <div className="executive-content-grid">
                 <section className="executive-panel executive-project-panel">
                   <header className="executive-panel-header">
-                    <h2>Status Proyek Strategis</h2>
-                    <button type="button" onClick={() => setSection('Proyek')}>Lihat Semua</button>
+                    <h2>Tenggat tugas</h2>
+                    <button type="button" onClick={() => setSection('Kalender & Jadwal')}>Buka kalender</button>
                   </header>
                   <div className="executive-table-wrap">
                     <table className="executive-table">
                       <thead>
                         <tr>
-                          <th>Nama Proyek</th>
-                          <th>Penanggung Jawab</th>
-                          <th>Progres</th>
+                          <th>Tugas</th>
+                          <th>Tenggat</th>
+                          <th>Prioritas</th>
                           <th>Status</th>
+                          <th>Aksi</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {executiveProjects.map(project => (
-                          <tr key={project.name}>
-                            <td><b>{project.name}</b></td>
-                            <td>{project.owner}</td>
-                            <td><span className="executive-progress-value">{project.progress}%</span></td>
-                            <td><span className={`executive-status status-${project.tone}`}>{project.status}</span></td>
+                        {summaryDeadlineTasks.map(task => (
+                          <tr key={task.code}>
+                            <td><b>{task.code} · {task.title}</b></td>
+                            <td>{new Date(`${task.dueDate}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</td>
+                            <td><span className={`priority priority-${task.priority.toLowerCase()}`}>{task.priority}</span></td>
+                            <td>{task.dueDate < today ? `Terlambat · ${task.status}` : task.status}</td>
+                            <td><button className="table-action" onClick={() => openTask(task)}>Ubah</button></td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
+                    {summaryDeadlineTasks.length === 0 && <p className="empty-state">Belum ada tenggat untuk tugas aktif. Tambahkan tanggal tenggat saat membuat atau mengubah tugas.</p>}
                   </div>
                 </section>
 
                 <section className="executive-panel executive-activity-panel">
                   <header className="executive-panel-header">
-                    <h2>Log Aktivitas Sistem</h2>
+                    <h2>Waktu kerja minggu ini</h2>
                   </header>
-                  <div className="executive-activity-list">
-                    {executiveActivities.map((activity, index) => (
-                      <article className="executive-activity-item" key={`${activity.actor}-${index}`}>
-                        <span className={`activity-dot dot-${activity.tone}`} />
-                        <div>
-                          <p><b>{activity.actor}</b> {activity.action}</p>
-                          <small>{activity.time}</small>
-                        </div>
+                  <div className="summary-time-panel">
+                    <div className="summary-time-total">
+                      <strong>{formatMinutes(weeklyMinutes)}</strong>
+                      <span>dari target 40j 00m ({weeklyProgress}%)</span>
+                    </div>
+                    <div className="weekly-progress"><i style={{ width: `${weeklyProgress}%` }} /></div>
+                    <h3>Catatan terbaru</h3>
+                    {timeEntries.slice(0, 3).map(entry => (
+                      <article className="summary-time-entry" key={entry.id}>
+                        <div><b>{entry.task}</b><small>{entry.member} · {new Date(`${entry.date}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</small></div>
+                        <strong>{formatMinutes(entry.minutes)}</strong>
                       </article>
                     ))}
+                    {timeEntries.length === 0 && <p className="empty-state">Belum ada waktu kerja yang dicatat.</p>}
+                    <button className="summary-calendar-link" type="button" onClick={() => setSection('Kalender & Jadwal')}>Buka kalender dan pencatatan waktu →</button>
                   </div>
                 </section>
               </div>
@@ -569,23 +624,24 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
             <div className="calendar-page">
               <section className="calendar-hero">
                 <div>
-                  <p className="eyebrow">WORKSPACE · TIME TRACKING</p>
-                  <h1>Jadwal Kalender &amp; Durasi Kerja</h1>
-                  <p className="page-subtitle">Pantau acara proyek, tenggat waktu, dan catat jam kerja tim secara terukur.</p>
+                  <p className="eyebrow">WORKSPACE · JADWAL TUGAS</p>
+                  <h1>Kalender &amp; Waktu Kerja</h1>
+                  <p className="page-subtitle">Tenggat di kalender berasal dari tugas. Pilih tanggal untuk melihat tugasnya, atau catat durasi kerja dengan timer maupun secara manual.</p>
                 </div>
                 <div className="timer-panel">
                   <div className="timer-controls">
-                    <select value={selectedTimerTask} onChange={event => setSelectedTimerTask(event.target.value)} aria-label="Pilih tugas untuk timer">
+                    <select value={selectedTimerTask} onChange={event => setSelectedTimerTask(event.target.value)} aria-label="Pilih tugas untuk timer" disabled={tasks.length === 0}>
                       {tasks.map(task => <option key={task.code} value={task.code}>{task.code} · {task.title}</option>)}
                     </select>
                     <strong className={timerRunning ? 'timer-clock running' : 'timer-clock'}>{formatDuration(timerSeconds)}</strong>
-                    <button className="timer-start" onClick={toggleTimer} type="button">{timerRunning ? 'Ⅱ Berhenti & Simpan' : '▶ Mulai Timer'}</button>
+                    <button className="timer-start" onClick={toggleTimer} type="button" disabled={tasks.length === 0}>{timerRunning ? 'Ⅱ Berhenti & Simpan' : '▶ Mulai Timer'}</button>
                   </div>
-                  <button className="manual-time-toggle" type="button" onClick={() => setShowManualTime(!showManualTime)}>＋ Catat Manual</button>
+                  {tasks.length === 0 && <p className="timer-help">Buat tugas terlebih dahulu untuk mulai mencatat waktu.</p>}
+                  <button className="manual-time-toggle" type="button" onClick={() => setShowManualTime(!showManualTime)} disabled={tasks.length === 0}>＋ Catat waktu manual</button>
                   {showManualTime && (
                     <form className="manual-time-form" onSubmit={addManualTime}>
                       <label>Tugas<select name="task" required defaultValue={selectedTimerTask}>{tasks.map(task => <option key={task.code} value={task.code}>{task.code} · {task.title}</option>)}</select></label>
-                      <label>Tanggal<input name="date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} /></label>
+                      <label>Tanggal<input name="date" type="date" required defaultValue={today} /></label>
                       <label>Jam<input name="hours" type="number" min="0" max="24" required defaultValue="1" /></label>
                       <label>Menit<input name="minutes" type="number" min="0" max="59" required defaultValue="0" /></label>
                       <button className="timer-start" type="submit">Simpan Catatan</button>
@@ -599,10 +655,14 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
                   <header className="calendar-card-header">
                     <h2>{calendarDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</h2>
                     <div className="calendar-month-actions">
-                      <button type="button" aria-label="Bulan sebelumnya" onClick={() => setCalendarDate(date => new Date(date.getFullYear(), date.getMonth() - 1, 1))}>‹</button>
-                      <button type="button" aria-label="Bulan berikutnya" onClick={() => setCalendarDate(date => new Date(date.getFullYear(), date.getMonth() + 1, 1))}>›</button>
+                      <button type="button" aria-label="Bulan sebelumnya" onClick={() => changeCalendarMonth(-1)}>‹</button>
+                      <button type="button" aria-label="Bulan berikutnya" onClick={() => changeCalendarMonth(1)}>›</button>
+                      <button type="button" onClick={() => {
+                        setCalendarDate(new Date(todayDate.getFullYear(), todayDate.getMonth(), 1))
+                        setSelectedCalendarDate(today)
+                      }}>Hari ini</button>
                     </div>
-                    <div className="calendar-legend"><span><i className="legend-meeting" />Rapat</span><span><i className="legend-deadline" />Deadline</span><span><i className="legend-audit" />Audit</span></div>
+                    <div className="calendar-legend"><span><i className="legend-deadline" />Tenggat tugas</span></div>
                   </header>
                   <div className="calendar-grid">
                     {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(day => <div className="calendar-weekday" key={day}>{day}</div>)}
@@ -610,36 +670,62 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
                       const firstDay = new Date(calendarDate.getFullYear(), calendarDate.getMonth(), 1)
                       const offset = (firstDay.getDay() + 6) % 7
                       const dayDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth(), index - offset + 1)
-                      const dateKey = `${dayDate.getFullYear()}-${String(dayDate.getMonth() + 1).padStart(2, '0')}-${String(dayDate.getDate()).padStart(2, '0')}`
+                      const dateKey = formatDateKey(dayDate)
                       const isCurrentMonth = dayDate.getMonth() === calendarDate.getMonth()
-                      const eventMap: Record<string, { label: string; type: string }> = {
-                        '2026-12-08': { label: 'Sprint', type: 'meeting' },
-                        '2026-12-10': { label: 'UAT', type: 'deadline' },
-                        '2026-12-14': { label: 'Audit ISO', type: 'audit' },
-                        '2026-12-18': { label: 'Rilis v2.4', type: 'meeting' },
-                      }
-                      const event = eventMap[dateKey]
-                      return <button type="button" key={dateKey} onClick={() => setSelectedCalendarDate(dateKey)} className={`calendar-day ${isCurrentMonth ? '' : 'outside-month'} ${selectedCalendarDate === dateKey ? 'selected-day' : ''}`}><span>{String(dayDate.getDate()).padStart(2, '0')}</span>{event && <small className={`calendar-event event-${event.type}`}>{event.label}</small>}</button>
+                      const dayTasks = tasksWithDeadlines.filter(task => task.dueDate === dateKey)
+                      return (
+                        <button
+                          type="button"
+                          key={dateKey}
+                          aria-label={`${dayDate.toLocaleDateString('id-ID')}${dayTasks.length ? `, ${dayTasks.length} tenggat tugas` : ', tidak ada tenggat tugas'}`}
+                          onClick={() => {
+                            setSelectedCalendarDate(dateKey)
+                            if (!isCurrentMonth) setCalendarDate(new Date(dayDate.getFullYear(), dayDate.getMonth(), 1))
+                          }}
+                          className={`calendar-day ${isCurrentMonth ? '' : 'outside-month'} ${selectedCalendarDate === dateKey ? 'selected-day' : ''}`}
+                        >
+                          <span>{String(dayDate.getDate()).padStart(2, '0')}</span>
+                          {dayTasks.slice(0, 2).map(task => <small className={`calendar-event ${task.status === 'Selesai' ? 'event-complete' : task.dueDate < today ? 'event-overdue' : 'event-deadline'}`} key={task.code} title={`${task.code} · ${task.title}`}>{task.code}</small>)}
+                          {dayTasks.length > 2 && <small className="calendar-more-tasks">+{dayTasks.length - 2} tugas</small>}
+                        </button>
+                      )
                     })}
                   </div>
                   <div className="calendar-upcoming">
                     <span className="upcoming-icon">▦</span>
-                    <div><b>{selectedCalendarDate === '2026-12-08' ? 'Sprint Review Q4' : selectedCalendarDate === '2026-12-10' ? 'User Acceptance Test' : selectedCalendarDate === '2026-12-14' ? 'Audit ISO' : selectedCalendarDate === '2026-12-18' ? 'Rilis v2.4' : 'Agenda Kalender'}</b><small>{new Date(`${selectedCalendarDate}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })} · 14:00 WIB · Ruang Rapat Utama Lt. 4</small></div>
+                    <div><b>Tenggat pada {new Date(`${selectedCalendarDate}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</b><small>{selectedDateTasks.length ? `${selectedDateTasks.length} tugas memiliki tenggat pada tanggal ini` : 'Tidak ada tugas dengan tenggat pada tanggal ini'}</small></div>
+                  </div>
+                  <div className="calendar-date-tasks">
+                    {selectedDateTasks.map(task => (
+                      <article className="calendar-date-task" key={task.code}>
+                        <div>
+                          <b>{task.code} · {task.title}</b>
+                          <small>{task.status} · Prioritas {task.priority}{task.status !== 'Selesai' && task.dueDate < today ? ' · Terlewat' : ''}</small>
+                        </div>
+                        <button type="button" className="table-action" onClick={() => openTask(task)}>Buka tugas</button>
+                      </article>
+                    ))}
+                    {selectedDateTasks.length === 0 && (
+                      <button type="button" className="calendar-create-task" onClick={() => {
+                        setSection('Manajemen Tugas')
+                        openNewTask('Backlog', selectedCalendarDate)
+                      }}>＋ Buat tugas dengan tenggat tanggal ini</button>
+                    )}
                   </div>
                 </section>
 
                 <aside className="calendar-side-column">
                   <section className="weekly-total-card">
-                    <div className="weekly-total-top"><span>Total Durasi Minggu Ini</span><small>Target: 40j 00m</small></div>
-                    <div className="weekly-total-value"><strong>{formatMinutes(timeEntries.filter(entry => entry.date >= weekStartDate).reduce((sum, entry) => sum + entry.minutes, 0))}</strong><b>85% Tercapai</b></div>
-                    <div className="weekly-progress"><i /></div>
+                    <div className="weekly-total-top"><span>Waktu kerja minggu ini</span><small>Target: 40j 00m</small></div>
+                    <div className="weekly-total-value"><strong>{formatMinutes(weeklyMinutes)}</strong><b>{weeklyProgress}% dari target</b></div>
+                    <div className="weekly-progress"><i style={{ width: `${weeklyProgress}%` }} /></div>
                   </section>
                   <section className="time-entry-card">
-                    <header><h2>Catatan Waktu Kerja (time_entry)</h2><small>{calendarDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</small></header>
+                    <header><h2>Catatan waktu kerja</h2><small>{calendarDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</small></header>
                     <div className="time-entry-labels"><b>Tugas &amp; Anggota</b><b>Durasi</b></div>
                     <div className="time-entry-list">
-                      {timeEntries.slice(0, 8).map(entry => <article className="time-entry-row" key={entry.id}><div><b>{entry.task}</b><small>{entry.member} · {new Date(`${entry.date}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}</small></div><strong>{formatMinutes(entry.minutes)}</strong></article>)}
-                      {timeEntries.length === 0 && <p className="empty-state">Belum ada catatan waktu kerja.</p>}
+                      {monthTimeEntries.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8).map(entry => <article className="time-entry-row" key={entry.id}><div><b>{entry.task}</b><small>{entry.member} · {new Date(`${entry.date}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}</small></div><strong>{formatMinutes(entry.minutes)}</strong></article>)}
+                      {monthTimeEntries.length === 0 && <p className="empty-state">Belum ada catatan waktu pada bulan ini.</p>}
                     </div>
                   </section>
                 </aside>
@@ -660,9 +746,9 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
               <div className="page-heading">
                 <div>
                   <p className="eyebrow">ADMINISTRASI WORKSPACE</p>
-                  <h1>Manajemen Tugas & Proyek</h1>
+                  <h1>Manajemen Tugas</h1>
                   <p className="page-subtitle">
-                    Kelola tugas tim, prioritas, penanggung jawab, dan progres proyek.
+                    Kelola tugas tim, prioritas, penanggung jawab, tenggat, dan progres pekerjaan.
                   </p>
                 </div>
                 <button className="admin-primary" onClick={() => openNewTask()}>
@@ -676,7 +762,7 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
                   <div>
                     <small>Total Tugas</small>
                     <strong>{tasks.length}</strong>
-                    <span className="stat-note neutral">Dalam proyek aktif</span>
+                    <span className="stat-note neutral">Di workspace ini</span>
                   </div>
                   <span className="sparkline">⌁</span>
                 </article>
@@ -685,7 +771,7 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
                   <span className="stat-icon amber">◷</span>
                   <div>
                     <small>Sedang Dikerjakan</small>
-                    <strong>{tasks.filter(t => t.status === 'Dikerjakan').length}</strong>
+                    <strong>{inProgressTaskCount}</strong>
                     <span className="stat-note neutral">Dalam progres tim</span>
                   </div>
                 </article>
@@ -694,7 +780,7 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
                   <span className="stat-icon green">✓</span>
                   <div>
                     <small>Tugas Selesai</small>
-                    <strong>{tasks.filter(t => t.status === 'Selesai').length}</strong>
+                    <strong>{completedTaskCount}</strong>
                     <span className="stat-note neutral">Progres selesai</span>
                   </div>
                 </article>
@@ -702,52 +788,52 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
                 <article className="stat-card">
                   <span className="stat-icon violet">▣</span>
                   <div>
-                    <small>Proyek Aktif</small>
-                    <strong>1</strong>
-                    <span className="stat-note neutral">12 anggota terlibat</span>
+                    <small>Tenggat Terlewat</small>
+                    <strong>{overdueTaskCount}</strong>
+                    <span className="stat-note neutral">Tugas belum selesai</span>
                   </div>
                 </article>
               </section>
 
               <section className="project-banner">
                 <div className="project-mark">
-                  {activeProject.split(' ').slice(0, 2).map(word => word[0]).join('')}
+                  {activeWorkspace.split(' ').slice(0, 2).map(word => word[0]).join('')}
                 </div>
 
                 <div className="project-info">
                   <div className="project-title-row">
-                    <h2>{activeProject}</h2>
-                    <span className="status-pill">● Aktif · Sprint 14</span>
+                    <h2>{activeWorkspace}</h2>
+                    <span className="status-pill">● Workspace aktif · {tasks.length} tugas</span>
                   </div>
                   <div className="project-meta">
-                    <span>Proyek prioritas perusahaan</span>
+                    <span>Progres penyelesaian tugas</span>
                     <span className="member-stack">
-                      <i>RP</i>
-                      <i>SD</i>
-                      <i>BS</i>
-                      <i>+9</i>
+                      {teamMembers.slice(0, 3).map((member, index) => (
+                        <i key={member.email || index}>{member.name.split(' ').map(part => part[0]).slice(0, 2).join('').toUpperCase()}</i>
+                      ))}
+                      {teamMembers.length > 3 && <i>+{teamMembers.length - 3}</i>}
                     </span>
-                    <span>12 anggota</span>
+                    <span>{teamMembers.length} anggota</span>
                   </div>
                 </div>
 
                 <div className="project-progress">
                   <div>
-                    <span>Progres proyek</span>
-                    <b>67%</b>
+                    <span>Tugas selesai</span>
+                    <b>{completionPercentage}%</b>
                   </div>
-                  <div className="progress-track"><i /></div>
+                  <div className="progress-track"><i style={{ width: `${completionPercentage}%` }} /></div>
                 </div>
 
-                <button className="outline-button" onClick={() => setSection('Proyek')}>
-                  Lihat Proyek →
+                <button className="outline-button" onClick={() => setSection('Ringkasan')}>
+                  Lihat Ringkasan →
                 </button>
               </section>
 
               <div className="board-toolbar">
                 <div>
                   <h2>Papan Tugas</h2>
-                  <p>Daftar pekerjaan pada proyek Implementasi ERP Q4</p>
+                  <p>Daftar pekerjaan pada workspace {activeWorkspace}</p>
                 </div>
 
                 <div className="board-controls">
@@ -756,7 +842,6 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
                     <option>Tinggi</option>
                     <option>Sedang</option>
                     <option>Rendah</option>
-                    <option>Selesai</option>
                   </select>
 
                   <select aria-label="Filter status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
@@ -813,6 +898,7 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
                             </div>
                             <h4>{task.title}</h4>
                             <span className="category-tag">{task.category}</span>
+                            {task.dueDate && <small className="task-due-date">Tenggat: {new Date(`${task.dueDate}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</small>}
                             <div className="task-card-footer">
                               <span>☑ {task.checklist}</span>
                               <span>▱ {task.comments}</span>
@@ -834,7 +920,7 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
                     <thead>
                       <tr>
                         <th>KODE / TUGAS</th>
-                        <th>PROYEK</th>
+                        <th>WORKSPACE</th>
                         <th>PRIORITAS</th>
                         <th>STATUS</th>
                         <th>PEMILIK</th>
@@ -849,7 +935,7 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
                             <small>{task.code}</small>
                             <b>{task.title}</b>
                           </td>
-                          <td>Implementasi ERP Q4</td>
+                          <td>{activeWorkspace}</td>
                           <td><span className={`priority priority-${task.priority.toLowerCase()}`}>{task.priority}</span></td>
                           <td>
                             <select
@@ -878,7 +964,7 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
               )}
 
               <div className="admin-footer">
-                <span>Menampilkan {visibleTasks.length} tugas dalam proyek ini</span>
+                <span>Menampilkan {visibleTasks.length} dari {tasks.length} tugas di workspace ini</span>
                 <button onClick={() => setSection('Laporan & Analitik')}>Lihat laporan lengkap →</button>
               </div>
             </>
@@ -901,7 +987,7 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
                 setEditing(null)
               }}>×</button>
 
-              <p className="eyebrow">PROYEK IMPLEMENTASI ERP Q4</p>
+              <p className="eyebrow">WORKSPACE · {activeWorkspace.toUpperCase()}</p>
               <h2>{editing.code ? 'Ubah tugas' : 'Buat tugas baru'}</h2>
 
               <label>
@@ -948,7 +1034,7 @@ function AdminDashboard({ user, onLogout }: { user: User; onLogout: () => void }
               </div>
 
               <label>Tenggat
-                <input type="date" name="dueDate" defaultValue={editing.dueDate} />
+                <input type="date" name="dueDate" defaultValue={editing.dueDate || ''} />
               </label>
 
               <div className="modal-actions">

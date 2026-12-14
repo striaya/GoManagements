@@ -2072,6 +2072,7 @@
 .calendar-card-header h2 { margin: 0 7px 0 0; color: #172238; font-size: 19px; font-weight: 650; text-transform: capitalize; }
 .calendar-month-actions { display: flex; gap: 5px; }
 .calendar-month-actions button { width: 34px; height: 34px; border: 1px solid #e3e8ef; border-radius: 9px; color: #34445b; background: #fff; font-size: 22px; cursor: pointer; }
+.calendar-month-actions button:last-child { width: auto; padding: 0 10px; font-size: 11px; font-weight: 650; }
 .calendar-legend { display: flex; align-items: center; gap: 13px; margin-left: auto; color: #435066; font-size: 11px; font-weight: 600; }
 .calendar-legend span { display: flex; align-items: center; gap: 5px; }
 .calendar-legend i { width: 9px; height: 9px; border-radius: 50%; }
@@ -2085,6 +2086,7 @@
 .calendar-day.outside-month { color: #a4adba; background: #fafbfd; }
 .calendar-event { max-width: 100%; overflow: hidden; padding: 4px 7px; border-radius: 7px; font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .event-meeting { color: #07577c; background: #dff2fb; } .event-deadline { color: #9b2525; background: #ffe0dd; } .event-audit { color: #85420a; background: #fff0c2; }
+.event-overdue { color: #9b2525; background: #ffe0dd; } .event-complete { color: #17683e; background: #dcf8e8; }
 .calendar-upcoming { display: flex; align-items: center; gap: 13px; margin-top: 16px; padding: 14px; border: 1px solid #e3e9f0; border-radius: 11px; background: #f3f6fa; }
 .upcoming-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px; border-radius: 9px; color: #0879ad; background: #e0f2fb; font-size: 20px; }
 .calendar-upcoming b, .calendar-upcoming small { display: block; }
@@ -2172,4 +2174,35 @@
   .executive-chip { padding: 4px 7px; font-size: 9px; }
   .executive-panel-header { padding: 0 13px; }
   .executive-table th, .executive-table td { padding: 0 12px; }
+}
+
+.calendar-more-tasks { color: #647084; font-size: 9px; font-weight: 700; }
+.calendar-date-tasks { margin-top: 10px; }
+.calendar-date-task { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 4px; border-bottom: 1px solid #e9edf2; }
+.calendar-date-task > div { min-width: 0; }
+.calendar-date-task b, .calendar-date-task small { display: block; }
+.calendar-date-task b { overflow: hidden; color: #202b3d; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.calendar-date-task small { margin-top: 4px; color: #687589; font-size: 10px; }
+.calendar-create-task, .summary-calendar-link { border: 0; color: #0876a7; background: transparent; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.calendar-create-task { margin-top: 10px; padding: 8px 0; }
+.task-due-date { display: block; margin-top: 9px; color: #687589; font-size: 10px; }
+.summary-time-panel { padding: 16px; }
+.summary-time-total { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.summary-time-total strong { color: #172238; font-size: 25px; }
+.summary-time-total span { color: #657184; font-size: 10px; text-align: right; }
+.summary-time-panel h3 { margin: 20px 0 8px; color: #596475; font-size: 11px; }
+.summary-time-entry { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid #edf0f3; }
+.summary-time-entry > div { min-width: 0; }
+.summary-time-entry b, .summary-time-entry small { display: block; }
+.summary-time-entry b { overflow: hidden; color: #202b3d; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.summary-time-entry small { margin-top: 4px; color: #687589; font-size: 9px; }
+.summary-time-entry > strong { color: #202b3d; font: 600 10px ui-monospace, monospace; white-space: nowrap; }
+.summary-calendar-link { margin-top: 12px; padding: 8px 0 0; }
+.timer-help { margin: 10px 0 0; color: #657184; font-size: 11px; }
+.timer-start:disabled, .manual-time-toggle:disabled { opacity: .5; cursor: not-allowed; }
+
+@media (max-width: 650px) {
+  .summary-time-total { align-items: flex-start; flex-direction: column; gap: 3px; }
+  .summary-time-total span { text-align: left; }
+  .calendar-date-task { align-items: flex-start; flex-direction: column; }
 }
